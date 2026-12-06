@@ -14,7 +14,10 @@ namespace falx::ast {
 class StringLiteral final : public Expression {
 public:
     explicit StringLiteral(const tokens::Token& token);
-    [[nodiscard]] const std::string& getValue() const { return m_value; }
+
+    [[nodiscard]] const std::string& getValue() const {
+        return m_value;
+    }
 
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;

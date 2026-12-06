@@ -18,11 +18,21 @@ using diagnostics::ExpectedValueException;
 
 const std::string& text(const ValuePtr& self) { return static_cast<const FalxString&>(*self).value(); }
 
-ValuePtr toUpper(Interpreter&, const ValuePtr& self, ValueList&) { return makeString(util::toUpperAscii(text(self))); }
-ValuePtr toLower(Interpreter&, const ValuePtr& self, ValueList&) { return makeString(util::toLowerAscii(text(self))); }
-ValuePtr trim(Interpreter&, const ValuePtr& self, ValueList&) { return makeString(util::trimWhitespace(text(self))); }
-ValuePtr toInt(Interpreter&, const ValuePtr& self, ValueList&) { return makeNumber(self->asInt()); }
-ValuePtr toReal(Interpreter&, const ValuePtr& self, ValueList&) { return makeNumber(self->asDouble()); }
+ValuePtr toUpper(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeString(util::toUpperAscii(text(self)));
+}
+ValuePtr toLower(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeString(util::toLowerAscii(text(self)));
+}
+ValuePtr trim(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeString(util::trimWhitespace(text(self)));
+}
+ValuePtr toInt(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeNumber(self->asInt());
+}
+ValuePtr toReal(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeNumber(self->asDouble());
+}
 
 ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) {
     return makeBoolean(text(self).find(args[0]->asString()) != std::string::npos);
@@ -30,6 +40,7 @@ ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) {
 ValuePtr endsWith(Interpreter&, const ValuePtr& self, ValueList& args) {
     const std::string suffix = args[0]->asString();
     const std::string& value = text(self);
+
     return makeBoolean(value.size() >= suffix.size() && value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0);
 }
 ValuePtr startsWith(Interpreter&, const ValuePtr& self, ValueList& args) {
@@ -40,9 +51,15 @@ ValuePtr replace(Interpreter&, const ValuePtr& self, ValueList& args) {
 }
 ValuePtr split(Interpreter&, const ValuePtr& self, ValueList& args) {
     const std::string separator = args[0]->asString();
-    if (separator.empty()) { throw ExpectedValueException("Empty seperator on split method"); }
+    if (separator.empty()) {
+        throw ExpectedValueException("Empty seperator on split method");
+    }
+
     ValueList parts;
-    for (auto& part : util::splitOn(text(self), separator)) { parts.push_back(makeString(std::move(part))); }
+    for (auto& part : util::splitOn(text(self), separator)) {
+        parts.push_back(makeString(std::move(part)));
+    }
+
     return makeArray(std::move(parts));
 }
 
@@ -61,6 +78,8 @@ constexpr std::array<MethodSpec, 10> kStringMethods{{
 
 } // namespace
 
-std::span<const MethodSpec> stringMethods() { return kStringMethods; }
+std::span<const MethodSpec> stringMethods() {
+    return kStringMethods;
+}
 
 } // namespace falx::runtime

@@ -14,20 +14,38 @@ namespace {
 
 FalxArray& array(const ValuePtr& self) { return static_cast<FalxArray&>(*self); }
 
-ValuePtr clear(Interpreter&, const ValuePtr& self, ValueList&) { array(self).clear(); return makeNull(); }
-ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) { return makeBoolean(array(self).contains(args[0])); }
-ValuePtr copy(Interpreter&, const ValuePtr& self, ValueList&) { return makeArray(array(self).values()); }
-ValuePtr isEmpty(Interpreter&, const ValuePtr& self, ValueList&) { return makeBoolean(array(self).values().empty()); }
-ValuePtr insert(Interpreter&, const ValuePtr& self, ValueList& args) { array(self).insert(args[0]->asInt(), args[1]); return self; }
-ValuePtr pop(Interpreter&, const ValuePtr& self, ValueList&) { return array(self).pop(); }
-ValuePtr push(Interpreter&, const ValuePtr& self, ValueList& args) { array(self).push(args[0]); return self; }
-ValuePtr remove(Interpreter&, const ValuePtr& self, ValueList& args) { return array(self).remove(args[0]->asInt()); }
+ValuePtr clear(Interpreter&, const ValuePtr& self, ValueList&) {
+    array(self).clear();
+    return makeNull();
+}
+ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) {
+    return makeBoolean(array(self).contains(args[0]));
+}
+ValuePtr copy(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeArray(array(self).values());
+}
+ValuePtr isEmpty(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeBoolean(array(self).values().empty());
+}
+ValuePtr insert(Interpreter&, const ValuePtr& self, ValueList& args) {
+    array(self).insert(args[0]->asInt(), args[1]);
+    return self;
+}
+ValuePtr pop(Interpreter&, const ValuePtr& self, ValueList&) {
+    return array(self).pop();
+}
+ValuePtr push(Interpreter&, const ValuePtr& self, ValueList& args) {
+    array(self).push(args[0]);
+    return self;
+}
+ValuePtr remove(Interpreter&, const ValuePtr& self, ValueList& args) {
+    return array(self).remove(args[0]->asInt());
+}
 ValuePtr reverse(Interpreter&, const ValuePtr& self, ValueList&) {
     std::ranges::reverse(array(self).values());
     return self;
 }
 ValuePtr sort(Interpreter&, const ValuePtr& self, ValueList&) {
-    // Sort a copy so a failing comparison (mixed types) leaves the array untouched.
     ValueList sorted = array(self).values();
     std::ranges::stable_sort(sorted, [](const ValuePtr& a, const ValuePtr& b) { return a->compareTo(b) < 0; });
     array(self).values() = std::move(sorted);
@@ -49,6 +67,8 @@ constexpr std::array<MethodSpec, 10> kArrayMethods{{
 
 } // namespace
 
-std::span<const MethodSpec> arrayMethods() { return kArrayMethods; }
+std::span<const MethodSpec> arrayMethods() {
+    return kArrayMethods;
+}
 
 } // namespace falx::runtime

@@ -293,13 +293,14 @@ const DiagnosticDefinition* DiagnosticRegistry::find(const std::type_info& type)
         for (const Entry& entry : entries()) { map.emplace(entry.type, &entry.definition); }
         return map;
     }();
+
     const auto it = index.find(std::type_index(type));
     return it == index.end() ? nullptr : it->second;
 }
 
 const DiagnosticDefinition* DiagnosticRegistry::findByName(const std::string_view name) {
-    // Scripts know the base exception as `Exception`; it is registered as FalxThrowable.
     const std::string_view wanted = name == "Exception" ? std::string_view("FalxThrowable") : name;
+
     for (const Entry& entry : entries()) {
         if (entry.definition.name == wanted) { return &entry.definition; }
     }

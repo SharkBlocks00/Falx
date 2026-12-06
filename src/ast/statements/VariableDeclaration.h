@@ -16,11 +16,21 @@ public:
         : Statement(std::move(location)), m_name(std::move(name)), m_initializer(std::move(initializer)),
           m_mutable(isMutable), m_exported(exported), m_typeAnnotation(std::move(typeAnnotation)) {}
 
-    [[nodiscard]] const std::string& getName() const { return m_name; }
-    [[nodiscard]] const std::shared_ptr<Expression>& getInitializer() const { return m_initializer; }
-    [[nodiscard]] bool isMutable() const { return m_mutable; }
-    [[nodiscard]] bool isExported() const { return m_exported; }
-    [[nodiscard]] const TypeExpressionPtr& getTypeAnnotation() const { return m_typeAnnotation; }
+    [[nodiscard]] const std::string& getName() const {
+        return m_name;
+    }
+    [[nodiscard]] const std::shared_ptr<Expression>& getInitializer() const {
+        return m_initializer;
+    }
+    [[nodiscard]] bool isMutable() const {
+        return m_mutable;
+    }
+    [[nodiscard]] bool isExported() const {
+        return m_exported;
+    }
+    [[nodiscard]] const TypeExpressionPtr& getTypeAnnotation() const {
+        return m_typeAnnotation;
+    }
 
     runtime::ExecResult execute(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     runtime::ExecResult executeTopLevel(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment, const runtime::EnvPtr& exports) const override;

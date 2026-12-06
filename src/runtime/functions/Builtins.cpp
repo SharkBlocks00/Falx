@@ -26,10 +26,14 @@ ValuePtr output(Interpreter& interpreter, ValueList& arguments) {
 }
 
 ValuePtr request(Interpreter& interpreter, ValueList& arguments) {
-    if (!arguments.empty()) { interpreter.out() << arguments.front()->asString() << '\n'; }
+    if (!arguments.empty()) {
+        interpreter.out() << arguments.front()->asString() << '\n';
+    }
     std::string line;
     std::getline(interpreter.in(), line);
-    if (!line.empty() && line.back() == '\r') { line.pop_back(); }
+    if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+    }
     return makeString(std::move(line));
 }
 
@@ -42,7 +46,9 @@ ValuePtr assertTrue(Interpreter&, ValueList& arguments) {
         throw InvalidArgumentCountException(0, 1, "assert() requires at least one argument, but got 0");
     }
     if (!arguments[0]->asBool()) {
-        if (arguments.size() > 1) { throw AssertionFailedException(arguments[1]->asString()); }
+        if (arguments.size() > 1) {
+            throw AssertionFailedException(arguments[1]->asString());
+        }
         throw AssertionFailedException();
     }
     return makeNull();
@@ -51,7 +57,7 @@ ValuePtr assertTrue(Interpreter&, ValueList& arguments) {
 } // namespace
 
 void registerBuiltins(Interpreter& interpreter) {
-    // Constants, so a program cannot overwrite the basic functions.
+    // Must be constants
     const EnvPtr& globals = interpreter.globals();
     globals->define("output", makeNative("output", 1, false, output), false);
     globals->define("request", makeNative("request", 1, true, request), false);

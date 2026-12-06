@@ -33,7 +33,6 @@ void Interpreter::interpret(const std::vector<std::shared_ptr<ast::Statement>>& 
 }
 
 void Interpreter::execute(const std::vector<std::shared_ptr<ast::Statement>>& program, const EnvPtr& environment, const EnvPtr& exports) {
-    // Taking the environment as a parameter lets modules run in a scope of their own.
     for (const auto& statement : program) {
         try {
             static_cast<void>(statement->executeTopLevel(*this, environment, exports));

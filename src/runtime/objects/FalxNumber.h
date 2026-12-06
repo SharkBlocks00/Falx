@@ -10,8 +10,12 @@ public:
     explicit FalxNumber(const double value) : m_value(value) {}
     explicit FalxNumber(const Number& value) : m_value(value) {}
 
-    [[nodiscard]] const Number& value() const { return m_value; }
-    [[nodiscard]] bool isInteger() const { return std::holds_alternative<std::int64_t>(m_value); }
+    [[nodiscard]] const Number& value() const {
+        return m_value;
+    }
+    [[nodiscard]] bool isInteger() const {
+        return std::holds_alternative<std::int64_t>(m_value);
+    }
 
     [[nodiscard]] ValuePtr add(const ValuePtr& other) override;
     [[nodiscard]] ValuePtr minus(const ValuePtr& other) override;
@@ -20,20 +24,24 @@ public:
     [[nodiscard]] ValuePtr modulo(const ValuePtr& other) override;
     [[nodiscard]] int compareTo(const ValuePtr& other) override;
     [[nodiscard]] bool equalsValue(const ValuePtr& other) const override;
-    [[nodiscard]] bool isHashable() const override { return true; }
+    [[nodiscard]] bool isHashable() const override {
+        return true;
+    }
     [[nodiscard]] std::size_t hash() const override;
 
-    [[nodiscard]] std::string getTypeName() const override { return "number"; }
+    [[nodiscard]] std::string getTypeName() const override {
+        return "number";
+    }
     [[nodiscard]] std::string asString() const override;
-    [[nodiscard]] Number asNumber() const override { return m_value; }
+    [[nodiscard]] Number asNumber() const override {
+        return m_value;
+    }
     [[nodiscard]] std::int64_t asInt() const override;
     [[nodiscard]] double asDouble() const override;
 
-    // Arithmetic on raw numbers; integers stay integers unless they overflow.
     [[nodiscard]] static Number addNumbers(const Number& a, const Number& b);
     [[nodiscard]] static Number subtractNumbers(const Number& a, const Number& b);
     [[nodiscard]] static Number multiplyNumbers(const Number& a, const Number& b);
-    /// Throws DivisionByZeroException when `b` is zero. Integer division truncates toward zero.
     [[nodiscard]] static Number divideNumbers(const Number& a, const Number& b);
     [[nodiscard]] static Number moduloNumbers(const Number& a, const Number& b);
 

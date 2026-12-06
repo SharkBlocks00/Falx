@@ -12,7 +12,6 @@ namespace falx::runtime {
 
 class UserFunction;
 
-/// The shape of a struct as declared: its fields, its methods and the scope it was declared in.
 struct StructDefinition {
     StructDefinition(std::string structName, std::vector<ast::FieldDefinition> structFields,
                      std::vector<std::pair<std::string, std::shared_ptr<UserFunction>>> structMethods, EnvPtr declaringScope)

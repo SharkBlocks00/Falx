@@ -15,10 +15,19 @@ class SetExpression final : public Expression {
 public:
     SetExpression(SourceLocation location, std::shared_ptr<Expression> object, std::string property, std::shared_ptr<Expression> value, std::optional<tokens::Token> op = std::nullopt)
         : Expression(std::move(location)), m_object(std::move(object)), m_property(std::move(property)), m_value(std::move(value)), m_operator(std::move(op)) {}
-    [[nodiscard]] const std::shared_ptr<Expression>& getObject() const { return m_object; }
-    [[nodiscard]] const std::string& getProperty() const { return m_property; }
-    [[nodiscard]] const std::shared_ptr<Expression>& getValue() const { return m_value; }
-    [[nodiscard]] const std::optional<tokens::Token>& getOperator() const { return m_operator; }
+
+    [[nodiscard]] const std::shared_ptr<Expression>& getObject() const {
+        return m_object;
+    }
+    [[nodiscard]] const std::string& getProperty() const {
+        return m_property;
+    }
+    [[nodiscard]] const std::shared_ptr<Expression>& getValue() const {
+        return m_value;
+    }
+    [[nodiscard]] const std::optional<tokens::Token>& getOperator() const {
+        return m_operator;
+    }
 
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;

@@ -90,7 +90,7 @@ void TypeChecker::checkStatement(const std::shared_ptr<ast::Statement> &statemen
 }
 
 
-TypeResolver TypeChecker::resolver() {
+TypeResolver TypeChecker::resolver() const {
     return TypeResolver{
         [this](const std::string& name) {
             return this->iFindStruct(name);
@@ -742,7 +742,6 @@ FunctionType TypeChecker::iConstructorType(const ast::StructDeclaration &node, c
     std::vector<std::shared_ptr<const FalxType>> types;
     std::vector<std::string> names;
 
-    // Arguments are positional, so follow the order the fields were declared in (the info map is sorted by name).
     for (const auto& definition : node.getFields()) {
         const auto& name = definition.getName();
         const auto found = fields.find(name);
@@ -798,7 +797,6 @@ std::shared_ptr<const FalxType> TypeChecker::loadModule(const std::string &name,
     }
 
     if (parts[0] == "std") {
-        // Standard modules are embedded in the executable; they get a pseudo path for caching and cycle checks.
         const auto source = modules::stdSource(subPath);
         const std::filesystem::path path = std::filesystem::path("<std>") / (subPath + ".flx");
         if (!source) {
@@ -824,7 +822,6 @@ std::filesystem::path TypeChecker::iResolveUserModule(const std::string &name) c
 }
 
 ModuleType TypeChecker::iLoadFile(const std::string &name, const std::filesystem::path &path, const ast::SourceLocation &location) {
-    // Look in the cache first so a cached module is not read again.
     if (std::ranges::find(this->m_cache->loading, path) == this->m_cache->loading.end() && this->m_cache->modules.contains(path)) {
         return this->m_cache->modules.at(path);
     }

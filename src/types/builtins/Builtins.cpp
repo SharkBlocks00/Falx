@@ -145,7 +145,6 @@ std::optional<ModuleType> internalModule(const std::string& name) {
                     {"Exception", constructor}
             };
 
-            // Every exception the language can raise can also be constructed from a script.
             for (const auto* definition : diagnostics::DiagnosticRegistry::allDefinitions()) {
                 if (definition->name != "FalxThrowable") { exports[definition->name] = constructor; }
             }

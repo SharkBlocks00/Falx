@@ -47,13 +47,11 @@ void defineConstant(const EnvPtr& env, const std::string& name, const double val
     env->define(name, runtime::makeNumber(value), false);
 }
 
-/// A number as an integer if it is whole and fits, otherwise as a double (Python's int results for floor/ceil/...).
 ValuePtr wholeNumber(const double value) {
     if (std::isfinite(value) && std::abs(value) < 9.2e18) { return runtime::makeNumber(static_cast<std::int64_t>(value)); }
     return runtime::makeNumber(value);
 }
 
-// ---------------------------------------------------------------- math
 
 EnvPtr makeMath() {
     const EnvPtr env = runtime::Environment::create();
@@ -70,7 +68,6 @@ EnvPtr makeMath() {
     defineConstant(env, "log10e", 0.4342944819);
     defineConstant(env, "epsilon", std::ldexp(1.0, -52));
 
-    // Integers stay integers; floats are rounded to an integer like Python's math.floor and friends.
     const auto rounding = [](double (*op)(double)) {
         return [op](Interpreter&, ValueList& args) -> ValuePtr {
             const runtime::Number number = args[0]->asNumber();
@@ -91,13 +88,15 @@ EnvPtr makeMath() {
     return env;
 }
 
-// -------------------------------------------------------------- random
 
-/// CPython's hash() of a float, used because `random.seed(1.5)` seeds from that hash.
 std::uint64_t pythonFloatHashMagnitude(const double value) {
     constexpr std::uint64_t modulus = (1ULL << 61) - 1;
-    if (std::isnan(value)) { return 0; }
-    if (std::isinf(value)) { return 314159; }
+    if (std::isnan(value)) {
+        return 0;
+    }
+    if (std::isinf(value)) {
+        return 314159;
+    }
 
     int exponent = 0;
     double mantissa = std::frexp(std::fabs(value), &exponent);
@@ -154,7 +153,6 @@ EnvPtr makeRandom() {
         return runtime::makeNull();
     });
 
-    // Same shape as Python's random.getstate(): (3, (624 words..., position), null).
     defineFunction(env, "get_state", 0, true, [](Interpreter&, ValueList&) -> ValuePtr {
         const auto state = globalRandom().getState();
         ValueList words;
@@ -180,6 +178,7 @@ EnvPtr makeRandom() {
         if (version != 3) {
             throw ExpectedValueException("Invalid random state: state with version " + std::to_string(version) + " passed to Random.setstate() of version 3");
         }
+
         const auto internal = std::dynamic_pointer_cast<runtime::FalxTuple>(parts[1]);
         if (!internal) { throw ExpectedValueException("Invalid random state: the state vector must be a tuple"); }
         const auto& items = internal->values();
@@ -191,6 +190,7 @@ EnvPtr makeRandom() {
             if (word < 0 || word > 0xFFFFFFFFLL) { throw ExpectedValueException("Invalid random state: expected 32-bit integers"); }
             state.words[i] = static_cast<std::uint32_t>(word);
         }
+
         const std::int64_t index = asInteger(items[PythonRandom::kStateSize]);
         if (index < 0 || index > static_cast<std::int64_t>(PythonRandom::kStateSize)) { throw ExpectedValueException("Invalid random state: invalid state"); }
         state.index = static_cast<std::uint32_t>(index);
@@ -198,10 +198,10 @@ EnvPtr makeRandom() {
         globalRandom().setState(state);
         return args[0];
     });
+
     return env;
 }
 
-// ---------------------------------------------------------------- time
 
 ValuePtr calendarMap(const std::tm& tm, const long microseconds) {
     return runtime::makeMap({
@@ -242,7 +242,7 @@ EnvPtr makeTime() {
         if (!number) { throw UnexpectedTypeException("number", args[0]->getTypeName()); }
         const double seconds = number->asDouble();
         if (seconds < 0) { throw ExpectedValueException("sleep length must be non-negative"); }
-        // Sleep in small slices so a cancelled run (test timeout) stops promptly.
+
         const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
         while (std::chrono::steady_clock::now() < end) {
             interpreter.checkCancelled();
@@ -256,7 +256,6 @@ EnvPtr makeTime() {
     return env;
 }
 
-// ----------------------------------------------------------------- fio
 
 std::shared_ptr<runtime::FalxFile> asFile(const ValuePtr& value) {
     auto file = std::dynamic_pointer_cast<runtime::FalxFile>(value);
@@ -271,13 +270,17 @@ ValuePtr openFile(Interpreter& interpreter, ValueList& args) {
     fs::path path{std::u8string(rawPath.begin(), rawPath.end())};
     std::string mode = args[1]->asString();
 
-    if (mode.find('b') != std::string::npos) { throw InvalidFileModeException(mode); }
+    if (mode.find('b') != std::string::npos) {
+        throw InvalidFileModeException(mode);
+    }
     std::erase(mode, 't');
     if (mode != "r" && mode != "w" && mode != "a" && mode != "x" && mode != "r+" && mode != "w+" && mode != "a+" && mode != "x+") {
         throw InvalidFileModeException(args[1]->asString());
     }
 
-    if (!path.is_absolute() && interpreter.currentFile()) { path = interpreter.currentFile()->parent_path() / path; }
+    if (!path.is_absolute() && interpreter.currentFile()) {
+        path = interpreter.currentFile()->parent_path() / path;
+    }
     std::error_code ec;
     if (const fs::path resolved = fs::weakly_canonical(path, ec); !ec) { path = resolved; }
     const std::string shown = path.string();
@@ -286,15 +289,25 @@ ValuePtr openFile(Interpreter& interpreter, ValueList& args) {
     const char kind = mode[0];
 
     const bool exists = fs::exists(path, ec);
-    if (exists && fs::is_directory(path, ec)) { throw NotAFileException(shown); }
+    if (exists && fs::is_directory(path, ec)) {
+        throw NotAFileException(shown);
+    }
     if (!exists) {
-        if (kind == 'r') { throw FileNotFoundException(shown); }
+        if (kind == 'r') {
+            throw FileNotFoundException(shown);
+        }
         if (path.has_parent_path()) {
-            if (!fs::exists(path.parent_path(), ec)) { throw FileNotFoundException(shown); }
-            if (!fs::is_directory(path.parent_path(), ec)) { throw NotADirectoryException(shown); }
+            if (!fs::exists(path.parent_path(), ec)) {
+                throw FileNotFoundException(shown);
+            }
+            if (!fs::is_directory(path.parent_path(), ec)) {
+                throw NotADirectoryException(shown);
+            }
         }
     }
-    if (exists && kind == 'x') { throw FileAlreadyExistsException(shown); }
+    if (exists && kind == 'x') {
+        throw FileAlreadyExistsException(shown);
+    }
 
     std::ios::openmode flags = std::ios::binary;
     switch (kind) {
@@ -306,13 +319,15 @@ ValuePtr openFile(Interpreter& interpreter, ValueList& args) {
 
     std::fstream stream(path, flags);
     if (!stream.is_open()) {
-        if (exists) { throw PermissionDeniedException(shown); }
+        if (exists) {
+            throw PermissionDeniedException(shown);
+        }
         throw IOErrorException("Could not open '" + shown + "': " + std::strerror(errno));
     }
     return std::make_shared<runtime::FalxFile>(shown, std::move(stream), kind == 'r' || plus, kind != 'r' || plus);
 }
 
-/// Reads up to `count` UTF-8 code points (all of them when `count` is negative).
+
 std::string readCodePoints(std::fstream& stream, const std::int64_t count) {
     std::string out;
     std::int64_t taken = 0;
@@ -321,7 +336,9 @@ std::string readCodePoints(std::fstream& stream, const std::int64_t count) {
         out.push_back(c);
         const auto lead = static_cast<unsigned char>(c);
         const int extra = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
-        for (int i = 0; i < extra && stream.get(c); ++i) { out.push_back(c); }
+        for (int i = 0; i < extra && stream.get(c); ++i) {
+            out.push_back(c);
+        }
         ++taken;
     }
     stream.clear(); // hitting the end of the file is not an error for a read
@@ -338,32 +355,48 @@ EnvPtr makeFio() {
         return runtime::makeNull();
     });
 
-    // read(file) reads everything; read(file, n) reads n characters.
+
     defineFunction(env, "read", 2, false, [](Interpreter&, ValueList& args) -> ValuePtr {
         if (args.empty() || args.size() > 2) {
             throw InvalidArgumentCountException(static_cast<std::int64_t>(args.size()), 2);
         }
         const auto file = asFile(args[0]);
         const std::int64_t size = args.size() == 2 ? args[1]->asInt() : -1;
-        if (!file->isOpen()) { throw FileClosedException(file->path()); }
-        if (!file->readable()) { throw IOErrorException("Unsupported operation: 'file'"); }
+
+        if (!file->isOpen()) {
+            throw FileClosedException(file->path());
+        }
+        if (!file->readable()) {
+            throw IOErrorException("Unsupported operation: 'file'");
+        }
+
         return runtime::makeString(readCodePoints(file->stream(), size));
     });
 
     defineFunction(env, "write", 2, true, [](Interpreter&, ValueList& args) -> ValuePtr {
         const auto file = asFile(args[0]);
         const std::string data = args[1]->asString();
-        if (!file->isOpen()) { throw FileClosedException(file->path()); }
-        if (!file->writable()) { throw IOErrorException("Unsupported operation: 'file'"); }
+
+        if (!file->isOpen()) {
+            throw FileClosedException(file->path());
+        }
+        if (!file->writable()) {
+            throw IOErrorException("Unsupported operation: 'file'");
+        }
+
         file->stream().write(data.data(), static_cast<std::streamsize>(data.size()));
         file->stream().flush();
-        if (!file->stream()) { throw IOErrorException("Could not write to '" + file->path() + "'"); }
+
+        if (!file->stream()) {
+            throw IOErrorException("Could not write to '" + file->path() + "'");
+        }
+
         return runtime::makeNumber(util::utf8Length(data));
     });
+
     return env;
 }
 
-// ---------------------------------------------------------- exceptions
 
 EnvPtr makeExceptions() {
     const EnvPtr env = runtime::Environment::create();
@@ -374,10 +407,12 @@ EnvPtr makeExceptions() {
         };
     };
 
-    // `Exception` is the base type; every other diagnostic type is exposed under its own name.
     defineFunction(env, "Exception", 1, false, constructor("Exception"));
     for (const DiagnosticDefinition* definition : DiagnosticRegistry::allDefinitions()) {
-        if (definition->name == "FalxThrowable" || definition->name == "Exception") { continue; }
+        if (definition->name == "FalxThrowable" || definition->name == "Exception") {
+            continue;
+        }
+
         defineFunction(env, definition->name, 1, false, constructor(definition->name));
     }
     return env;

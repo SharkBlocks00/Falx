@@ -16,13 +16,23 @@ public:
     FunctionDeclaration(SourceLocation location, std::string name, std::vector<ParameterDefinition> parameters,
                         std::vector<std::shared_ptr<Statement>> body, bool exported = false, TypeExpressionPtr returnType = nullptr);
 
-    [[nodiscard]] const std::string& getName() const { return m_name; }
-    [[nodiscard]] const std::vector<ParameterDefinition>& getParameters() const { return m_code->parameters; }
-    [[nodiscard]] const std::vector<std::shared_ptr<Statement>>& getBody() const { return m_code->body; }
-    [[nodiscard]] bool isExported() const { return m_exported; }
-    [[nodiscard]] const TypeExpressionPtr& getReturnType() const { return m_returnType; }
+    [[nodiscard]] const std::string& getName() const {
+        return m_name;
+    }
+    [[nodiscard]] const std::vector<ParameterDefinition>& getParameters() const {
+        return m_code->parameters;
+    }
+    [[nodiscard]] const std::vector<std::shared_ptr<Statement>>& getBody() const {
+        return m_code->body;
+    }
+    [[nodiscard]] bool isExported() const {
+        return m_exported;
+    }
+    [[nodiscard]] const TypeExpressionPtr& getReturnType() const {
+        return m_returnType;
+    }
 
-    /// Checks the parameters and builds the function value closing over `environment` (nothing is defined).
+
     [[nodiscard]] std::shared_ptr<runtime::UserFunction> createFunction(const runtime::EnvPtr& environment) const;
 
     runtime::ExecResult execute(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;

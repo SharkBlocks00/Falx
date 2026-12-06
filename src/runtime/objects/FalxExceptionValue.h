@@ -8,7 +8,6 @@
 
 namespace falx::runtime {
 
-/// A value made by `std::exceptions` (e.g. `ValueError("bad")`). `throw` turns it into a ThrownException.
 class FalxExceptionValue final : public FalxValue {
 public:
     FalxExceptionValue(std::string typeName, std::string message) : m_typeName(std::move(typeName)), m_message(std::move(message)) {}
@@ -20,7 +19,6 @@ public:
     [[nodiscard]] std::string getTypeName() const override { return m_typeName; }
     [[nodiscard]] std::string asString() const override { return m_typeName + ": " + m_message; }
 
-    /// Throws the matching diagnostics::ThrownException located at `location`.
     [[noreturn]] void raise(const ast::SourceLocation& location) const;
 
 private:

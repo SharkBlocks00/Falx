@@ -8,7 +8,6 @@
 
 namespace falx::diagnostics {
 
-/// The static description of a diagnostic.
 struct DiagnosticDefinition final {
     DiagnosticCode code;
     DiagnosticSeverity severity;

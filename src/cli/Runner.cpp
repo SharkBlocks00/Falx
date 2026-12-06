@@ -59,14 +59,12 @@ int runFile(const std::filesystem::path& scriptPath) {
 int repl() {
     runtime::Interpreter interpreter(std::filesystem::current_path());
 
-    // `exit()` only exists in the REPL.
     const auto shouldExit = std::make_shared<bool>(false);
     interpreter.globals()->define("exit", runtime::makeNative("exit", 0, true, [shouldExit](runtime::Interpreter&, runtime::ValueList&) {
         *shouldExit = true;
         return runtime::makeNull();
     }), false);
 
-    // One checker for the whole session, so earlier lines stay in scope for later ones.
     types::TypeChecker typeChecker(std::filesystem::current_path());
     typeChecker.defineBuiltin("exit", types::parseType("() -> void"));
 

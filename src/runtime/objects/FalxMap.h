@@ -9,7 +9,7 @@
 
 namespace falx::runtime {
 
-/// A hash map that remembers insertion order (like Python's dict).
+
 class FalxMap final : public FalxValue, public FalxIterable {
 public:
     using Entry = std::pair<ValuePtr, ValuePtr>;
@@ -33,10 +33,10 @@ public:
     [[nodiscard]] bool empty() const { return m_entries.empty(); }
     [[nodiscard]] const std::vector<Entry>& entries() const { return m_entries; }
     [[nodiscard]] bool contains(const ValuePtr& key) const;
-    /// Returns the value stored under `key`, or nullptr when absent. Throws if `key` is unhashable.
+
     [[nodiscard]] ValuePtr find(const ValuePtr& key) const;
     void put(const ValuePtr& key, const ValuePtr& value);
-    /// Removes `key`; throws MapIndexInvalidException when absent.
+
     void remove(const ValuePtr& key);
     void clear();
     [[nodiscard]] ValueList keysList() const;

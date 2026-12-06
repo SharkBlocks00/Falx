@@ -17,13 +17,16 @@ UserFunction::UserFunction(std::shared_ptr<const FunctionCode> code, EnvPtr clos
 
 ValuePtr UserFunction::call(Interpreter& interpreter, ValueList& arguments) {
     const auto& parameters = m_code->parameters;
+
     if (arguments.size() > parameters.size()) {
         throw InvalidArgumentCountException(static_cast<int>(arguments.size()), static_cast<int>(parameters.size()));
     }
 
     const EnvPtr local = Environment::create(m_closure);
+
     for (std::size_t i = 0; i < parameters.size(); ++i) {
         const ast::ParameterDefinition& parameter = parameters[i];
+
         if (i < arguments.size()) {
             local->define(parameter.getName(), arguments[i], true);
         } else if (parameter.getDefaultValue()) {
@@ -35,10 +38,14 @@ ValuePtr UserFunction::call(Interpreter& interpreter, ValueList& arguments) {
     }
 
     const Interpreter::CallFrame frame{interpreter};
+
     for (const auto& statement : m_code->body) {
         ExecResult result = statement->execute(interpreter, local);
-        if (result.kind == Completion::Return) { return std::move(result.value); }
+        if (result.kind == Completion::Return) {
+            return std::move(result.value);
+        }
     }
+
     return makeNull();
 }
 

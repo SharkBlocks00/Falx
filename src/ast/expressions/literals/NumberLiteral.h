@@ -15,7 +15,10 @@ namespace falx::ast {
 class NumberLiteral final : public Expression {
 public:
     explicit NumberLiteral(const tokens::Token& token);
-    [[nodiscard]] const runtime::Number& getValue() const { return m_value; }
+
+    [[nodiscard]] const runtime::Number& getValue() const {
+        return m_value;
+    }
 
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;

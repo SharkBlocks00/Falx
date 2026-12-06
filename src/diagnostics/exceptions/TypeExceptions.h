@@ -52,7 +52,6 @@ public:
         : FalxTypeException(message, location) {}
 };
 
-/// Raised when the type checker meets a construct it cannot check.
 class TypeCheckError : public FalxTypeException {
 public:
     using FalxTypeException::FalxTypeException;

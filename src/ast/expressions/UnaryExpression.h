@@ -15,8 +15,13 @@ class UnaryExpression final : public Expression {
 public:
     UnaryExpression(SourceLocation location, tokens::Token op, std::shared_ptr<Expression> expression)
         : Expression(std::move(location)), m_operator(std::move(op)), m_expression(std::move(expression)) {}
-    [[nodiscard]] const tokens::Token& getOperator() const { return m_operator; }
-    [[nodiscard]] const std::shared_ptr<Expression>& getExpression() const { return m_expression; }
+
+    [[nodiscard]] const tokens::Token& getOperator() const {
+        return m_operator;
+    }
+    [[nodiscard]] const std::shared_ptr<Expression>& getExpression() const {
+        return m_expression;
+    }
 
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;

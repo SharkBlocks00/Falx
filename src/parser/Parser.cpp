@@ -39,7 +39,6 @@
 namespace falx::parser {
 
 namespace {
-// The Python reference reports the node's class name in this error; mirror it without relying on mangled typeid names.
 std::string expressionClassName(const ast::Expression& e) {
 #define FALX_NAME(T) if (dynamic_cast<const ast::T*>(&e)) return #T;
     FALX_NAME(NumberLiteral) FALX_NAME(StringLiteral) FALX_NAME(BooleanLiteral) FALX_NAME(NullLiteral)

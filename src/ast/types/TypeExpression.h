@@ -21,7 +21,9 @@ public:
 
     virtual ~TypeExpression() = default;
 
-    [[nodiscard]] SourceLocation getLocation() const { return m_location; }
+    [[nodiscard]] SourceLocation getLocation() const {
+        return m_location;
+    }
     [[nodiscard]] virtual std::string toString() const = 0;
     [[nodiscard]] virtual bool needsParenthesisAsPostfix() const { return false; }
 };

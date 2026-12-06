@@ -100,51 +100,116 @@ bool containsBreak(const std::vector<std::shared_ptr<ast::Statement>>& statement
 
 namespace {
 
-/// Collects the direct sub-nodes of one node. Each AST class lists the fields that hold expressions or statements.
+
 class ChildCollector {
 public:
     std::vector<ast::ASTNode> result;
 
-    void add(const std::shared_ptr<ast::Expression>& expression) { if (expression) { result.emplace_back(expression); } }
-    void add(const std::shared_ptr<ast::Statement>& statement) { if (statement) { result.emplace_back(statement); } }
+    void add(const std::shared_ptr<ast::Expression>& expression) {
+        if (expression) { result.emplace_back(expression); }
+    }
+    void add(const std::shared_ptr<ast::Statement>& statement) {
+        if (statement) { result.emplace_back(statement); }
+    }
 
     template<typename T>
-    void addAll(const std::vector<std::shared_ptr<T>>& nodes) { for (const auto& node : nodes) { add(node); } }
+    void addAll(const std::vector<std::shared_ptr<T>>& nodes) {
+        for (const auto& node : nodes) {
+            add(node);
+        }
+    }
 
-    // Parameter and field definitions only hold a default value.
+
     template<typename T>
-    void addDefaults(const std::vector<T>& definitions) { for (const auto& definition : definitions) { add(definition.getDefaultValue()); } }
+    void addDefaults(const std::vector<T>& definitions) {
+        for (const auto& definition : definitions) {
+            add(definition.getDefaultValue());
+        }
+    }
 
     void collect(const ast::Expression& e) {
-        if (const auto* n = dynamic_cast<const ast::AssignmentExpression*>(&e)) { add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::BinaryExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
-        else if (const auto* n = dynamic_cast<const ast::LogicalExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
-        else if (const auto* n = dynamic_cast<const ast::NullCoalesceExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
-        else if (const auto* n = dynamic_cast<const ast::DestructureAssignment*>(&e)) { addAll(n->getTargets()); add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::FunctionCallExpression*>(&e)) { add(n->getCallee()); addAll(n->getArguments()); }
-        else if (const auto* n = dynamic_cast<const ast::GetExpression*>(&e)) { add(n->getObject()); }
-        else if (const auto* n = dynamic_cast<const ast::IndexExpression*>(&e)) { add(n->getObject()); add(n->getIndex()); }
-        else if (const auto* n = dynamic_cast<const ast::IndexSetExpression*>(&e)) { add(n->getObject()); add(n->getIndex()); add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::OptionalChainExpression*>(&e)) { add(n->getChain()); }
-        else if (const auto* n = dynamic_cast<const ast::SetExpression*>(&e)) { add(n->getObject()); add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::UnaryExpression*>(&e)) { add(n->getExpression()); }
-        else if (const auto* n = dynamic_cast<const ast::ArrayLiteral*>(&e)) { addAll(n->getElements()); }
-        else if (const auto* n = dynamic_cast<const ast::TupleLiteral*>(&e)) { addAll(n->getElements()); }
-        else if (const auto* n = dynamic_cast<const ast::MapLiteral*>(&e)) { for (const auto& entry : n->getValues()) { add(entry.second); } }
+        if (const auto* n = dynamic_cast<const ast::AssignmentExpression*>(&e)) {
+            add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::BinaryExpression*>(&e)) {
+        add(n->getLeft()); add(n->getRight()); }
+        else if (const auto* n = dynamic_cast<const ast::LogicalExpression*>(&e)) {
+            add(n->getLeft()); add(n->getRight());
+        }
+        else if (const auto* n = dynamic_cast<const ast::NullCoalesceExpression*>(&e)) {
+            add(n->getLeft()); add(n->getRight());
+        }
+        else if (const auto* n = dynamic_cast<const ast::DestructureAssignment*>(&e)) {
+            addAll(n->getTargets()); add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::FunctionCallExpression*>(&e)) {
+            add(n->getCallee()); addAll(n->getArguments());
+        }
+        else if (const auto* n = dynamic_cast<const ast::GetExpression*>(&e)) {
+            add(n->getObject());
+        }
+        else if (const auto* n = dynamic_cast<const ast::IndexExpression*>(&e)) {
+            add(n->getObject()); add(n->getIndex());
+        }
+        else if (const auto* n = dynamic_cast<const ast::IndexSetExpression*>(&e)) {
+            add(n->getObject()); add(n->getIndex()); add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::OptionalChainExpression*>(&e)) {
+            add(n->getChain());
+        }
+        else if (const auto* n = dynamic_cast<const ast::SetExpression*>(&e)) {
+            add(n->getObject()); add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::UnaryExpression*>(&e)) {
+            add(n->getExpression());
+        }
+        else if (const auto* n = dynamic_cast<const ast::ArrayLiteral*>(&e)) {
+            addAll(n->getElements());
+        }
+        else if (const auto* n = dynamic_cast<const ast::TupleLiteral*>(&e)) {
+            addAll(n->getElements());
+        }
+        else if (const auto* n = dynamic_cast<const ast::MapLiteral*>(&e)) {
+            for (const auto& entry : n->getValues()) {
+                add(entry.second);
+            }
+        }
     }
 
     void collect(const ast::Statement& s) {
-        if (const auto* n = dynamic_cast<const ast::BlockStatement*>(&s)) { addAll(n->getStatements()); }
-        else if (const auto* n = dynamic_cast<const ast::DestructureDeclaration*>(&s)) { add(n->getInitializer()); }
-        else if (const auto* n = dynamic_cast<const ast::ExpressionStatement*>(&s)) { add(n->getExpression()); }
-        else if (const auto* n = dynamic_cast<const ast::ForeachStatement*>(&s)) { add(n->getIterable()); addAll(n->getBody()); }
-        else if (const auto* n = dynamic_cast<const ast::FunctionDeclaration*>(&s)) { addDefaults(n->getParameters()); addAll(n->getBody()); }
-        else if (const auto* n = dynamic_cast<const ast::IfStatement*>(&s)) { add(n->getCondition()); addAll(n->getBody()); add(n->getElseBody()); }
-        else if (const auto* n = dynamic_cast<const ast::ReturnStatement*>(&s)) { add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::ThrowStatement*>(&s)) { add(n->getValue()); }
-        else if (const auto* n = dynamic_cast<const ast::StructDeclaration*>(&s)) { addDefaults(n->getFields()); addAll(n->getMethods()); }
-        else if (const auto* n = dynamic_cast<const ast::VariableDeclaration*>(&s)) { add(n->getInitializer()); }
-        else if (const auto* n = dynamic_cast<const ast::WhileStatement*>(&s)) { add(n->getCondition()); addAll(n->getBody()); }
+        if (const auto* n = dynamic_cast<const ast::BlockStatement*>(&s)) {
+            addAll(n->getStatements());
+        }
+        else if (const auto* n = dynamic_cast<const ast::DestructureDeclaration*>(&s)) {
+            add(n->getInitializer());
+        }
+        else if (const auto* n = dynamic_cast<const ast::ExpressionStatement*>(&s)) {
+            add(n->getExpression());
+        }
+        else if (const auto* n = dynamic_cast<const ast::ForeachStatement*>(&s)) {
+            add(n->getIterable()); addAll(n->getBody());
+        }
+        else if (const auto* n = dynamic_cast<const ast::FunctionDeclaration*>(&s)) {
+            addDefaults(n->getParameters()); addAll(n->getBody());
+        }
+        else if (const auto* n = dynamic_cast<const ast::IfStatement*>(&s)) {
+            add(n->getCondition()); addAll(n->getBody()); add(n->getElseBody());
+        }
+        else if (const auto* n = dynamic_cast<const ast::ReturnStatement*>(&s)) {
+            add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::ThrowStatement*>(&s)) {
+            add(n->getValue());
+        }
+        else if (const auto* n = dynamic_cast<const ast::StructDeclaration*>(&s)) {
+            addDefaults(n->getFields()); addAll(n->getMethods());
+        }
+        else if (const auto* n = dynamic_cast<const ast::VariableDeclaration*>(&s)) {
+            add(n->getInitializer());
+        }
+        else if (const auto* n = dynamic_cast<const ast::WhileStatement*>(&s)) {
+            add(n->getCondition()); addAll(n->getBody());
+        }
     }
 };
 
@@ -153,6 +218,7 @@ public:
 std::vector<ast::ASTNode> children(const ast::ASTNode& node) {
     ChildCollector collector;
     std::visit([&](const auto& pointer) { if (pointer) { collector.collect(*pointer); } }, node);
+
     return std::move(collector.result);
 }
 
@@ -166,6 +232,7 @@ std::vector<ast::ASTNode> walk(const ast::ASTNode& node) {
         const auto descendants = walk(child);
         result.insert(result.end(), descendants.begin(), descendants.end());
     }
+
     return result;
 }
 

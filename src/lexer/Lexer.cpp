@@ -15,31 +15,55 @@ bool isAsciiDigit(const char c) { return c >= '0' && c <= '9'; }
 bool isAsciiLetter(const char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool isNonAscii(const char c) { return static_cast<unsigned char>(c) >= 0x80; }
 
-/// Decodes the UTF-8 code point at the start of `text` (invalid input gives U+FFFD).
 char32_t decodeCodePoint(const std::string_view text) {
     if (text.empty()) { return 0; }
     const auto b0 = static_cast<unsigned char>(text[0]);
+
     std::size_t length = 1;
     char32_t cp = b0;
-    if (b0 >= 0xF0) { length = 4; cp = b0 & 0x07; }
-    else if (b0 >= 0xE0) { length = 3; cp = b0 & 0x0F; }
-    else if (b0 >= 0xC0) { length = 2; cp = b0 & 0x1F; }
-    else if (b0 >= 0x80) { return 0xFFFD; }
-    if (text.size() < length) { return 0xFFFD; }
-    for (std::size_t i = 1; i < length; ++i) { cp = (cp << 6) | (static_cast<unsigned char>(text[i]) & 0x3F); }
+    if (b0 >= 0xF0) {
+        length = 4; cp = b0 & 0x07;
+    }
+    else if (b0 >= 0xE0) {
+        length = 3; cp = b0 & 0x0F;
+    }
+    else if (b0 >= 0xC0) {
+        length = 2; cp = b0 & 0x1F;
+    }
+    else if (b0 >= 0x80) {
+        return 0xFFFD;
+    }
+    if (text.size() < length) {
+        return 0xFFFD;
+    }
+    for (std::size_t i = 1; i < length; ++i) {
+        cp = (cp << 6) | (static_cast<unsigned char>(text[i]) & 0x3F);
+    }
     return cp;
 }
 
-/// An approximation of Python's str.isalpha() without a Unicode database: exact for Latin-1, and for everything above
-/// it treats every character as a letter except the common symbol, punctuation, number-form and emoji blocks.
 bool isLetterCodePoint(const char32_t cp) {
-    if (cp < 0x80) { return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z'); }
-    if (cp < 0x100) { return cp == 0xAA || cp == 0xB5 || cp == 0xBA || (cp >= 0xC0 && cp != 0xD7 && cp != 0xF7); }
-    if (cp >= 0x2000 && cp <= 0x2BFF) { return false; }   // punctuation, super/subscripts, symbols, arrows, maths, box drawing
-    if (cp >= 0x2150 && cp <= 0x218F) { return false; }           // number forms
-    if (cp >= 0x3000 && cp <= 0x303F) { return false; }           // CJK punctuation
-    if (cp >= 0xFE00 && cp <= 0xFE0F) { return false; }           // variation selectors
-    if (cp >= 0x1F000 && cp <= 0x1FFFF) { return false; }         // emoji and pictographs
+    if (cp < 0x80) {
+        return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z');
+    }
+    if (cp < 0x100) {
+        return cp == 0xAA || cp == 0xB5 || cp == 0xBA || (cp >= 0xC0 && cp != 0xD7 && cp != 0xF7);
+    }
+    if (cp >= 0x2000 && cp <= 0x2BFF) {
+        return false;
+    }   // punctuation, super/subscripts, symbols, arrows, maths, box drawing
+    if (cp >= 0x2150 && cp <= 0x218F) {
+        return false;
+    }           // number forms
+    if (cp >= 0x3000 && cp <= 0x303F) {
+        return false;
+    }           // CJK punctuation
+    if (cp >= 0xFE00 && cp <= 0xFE0F) {
+        return false;
+    }           // variation selectors
+    if (cp >= 0x1F000 && cp <= 0x1FFFF) {
+        return false;
+    }         // emoji and pictographs
     return true;
 }
 

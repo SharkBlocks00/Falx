@@ -11,7 +11,6 @@
 
 namespace falx::diagnostics {
 
-/// Anything that prints as an index: integers, sizes or text.
 struct IndexText {
     std::string text;
     IndexText(std::string value) : text(std::move(value)) {}

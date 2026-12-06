@@ -1,9 +1,3 @@
-// `falx test`: runs every tests/**/*.flx in this process, each under a one second timeout.
-//
-//   tests/success, tests/programs   must run without error; stdout must equal the .out snapshot beside the file
-//   tests/failure                   first line `// Expects: E####` names the diagnostic that must be raised,
-//                                   optionally `// Expects-Location: line:col`
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -52,9 +46,10 @@ std::string readFile(const fs::path& path) {
     std::ostringstream buffer;
     buffer << file.rdbuf();
     std::string text = buffer.str();
-    // Like Python's read_text: files saved on Windows (CRLF) compare equal to LF output.
+
     std::string normalised;
     normalised.reserve(text.size());
+
     for (std::size_t i = 0; i < text.size(); ++i) {
         if (text[i] == '\r') {
             normalised.push_back('\n');
@@ -66,12 +61,13 @@ std::string readFile(const fs::path& path) {
     return normalised;
 }
 
-/// Cancels the running test after `kTimeout` unless it finishes first.
 class Watchdog {
 public:
     explicit Watchdog(std::atomic<bool>& flag) : m_thread([this, &flag] {
         std::unique_lock lock(m_mutex);
-        if (!m_cv.wait_for(lock, kTimeout, [this] { return m_done; })) { flag = true; }
+        if (!m_cv.wait_for(lock, kTimeout, [this] { return m_done; })) {
+            flag = true;
+        }
     }) {}
 
     ~Watchdog() {
@@ -130,7 +126,9 @@ std::optional<std::string> expectedCode(const std::string& source) {
     std::getline(lines, first);
     if (!first.empty() && first.back() == '\r') { first.pop_back(); }
     const std::string marker = "// Expects:";
-    if (!first.starts_with(marker)) { return std::nullopt; }
+    if (!first.starts_with(marker)) {
+        return std::nullopt;
+    }
     std::istringstream rest(first.substr(marker.size()));
     std::string code;
     rest >> code;
@@ -142,17 +140,22 @@ std::optional<std::pair<int, int>> expectedLocation(const std::string& source) {
     std::string line;
     const std::string marker = "// Expects-Location:";
     while (std::getline(lines, line)) {
-        if (!line.starts_with(marker)) { continue; }
+        if (!line.starts_with(marker)) {
+            continue;
+        }
         const std::string text = line.substr(marker.size());
         const auto colon = text.find(':');
-        if (colon == std::string::npos) { return std::nullopt; }
+        if (colon == std::string::npos) {
+            return std::nullopt;
+        }
         try { return std::make_pair(std::stoi(text.substr(0, colon)), std::stoi(text.substr(colon + 1))); }
-        catch (const std::exception&) { return std::nullopt; }
+        catch (const std::exception&) {
+            return std::nullopt;
+        }
     }
     return std::nullopt;
 }
 
-/// Like the Python implementation, a code maps to the *last* registered exception that uses it.
 std::map<std::string, std::string> codeToExceptionName() {
     std::map<std::string, std::string> names;
     for (const auto* definition : diagnostics::DiagnosticRegistry::allDefinitions()) {
@@ -163,7 +166,7 @@ std::map<std::string, std::string> codeToExceptionName() {
 
 std::optional<fs::path> findTestDirectory(const std::optional<fs::path>& requested) {
     if (requested) { return fs::is_directory(*requested) ? requested : std::nullopt; }
-    std::vector<fs::path> candidates{fs::current_path() / "tests"};
+    std::vector candidates{fs::current_path() / "tests"};
 #ifdef FALX_TESTS_DIR
     candidates.emplace_back(FALX_TESTS_DIR);
 #endif
@@ -184,19 +187,27 @@ int runTests(const std::optional<fs::path>& requestedDirectory, const bool updat
 
     std::vector<fs::path> files;
     for (const auto& entry : fs::recursive_directory_iterator(*directory)) {
-        if (!entry.is_regular_file() || entry.path().extension() != ".flx") { continue; }
+        if (!entry.is_regular_file() || entry.path().extension() != ".flx") {
+            continue;
+        }
         const fs::path relative = fs::relative(entry.path(), *directory);
-        if (std::ranges::any_of(relative, [](const fs::path& part) { return part == "_fixtures"; })) { continue; }
+        if (std::ranges::any_of(relative, [](const fs::path& part) { return part == "_fixtures"; })) {
+            continue;
+        }
         files.push_back(entry.path());
     }
     std::ranges::sort(files);
 
     if (filter) {
         std::string needle = *filter;
-        std::ranges::transform(needle, needle.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::ranges::transform(needle, needle.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
         std::erase_if(files, [&](const fs::path& path) {
             std::string relative = fs::relative(path, *directory).generic_string();
-            std::ranges::transform(relative, relative.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            std::ranges::transform(relative, relative.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
             return relative.find(needle) == std::string::npos;
         });
     }

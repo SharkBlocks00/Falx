@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-/// Standard library modules are not files; they get a stable pseudo path so they can be cached and cycle-checked.
+
 fs::path stdPath(const std::string& name) { return fs::path("<std>") / (name + ".flx"); }
 bool isStdPath(const fs::path& path) { return !path.empty() && *path.begin() == "<std>"; }
 
@@ -30,7 +30,9 @@ bool isInside(const fs::path& path, const fs::path& directory) {
     return dirEnd == directory.end();
 }
 
-std::string trimLeadingSlash(const std::string& name) { return !name.empty() && name.front() == '/' ? name.substr(1) : name; }
+std::string trimLeadingSlash(const std::string& name) {
+    return !name.empty() && name.front() == '/' ? name.substr(1) : name;
+}
 
 } // namespace
 
@@ -38,11 +40,14 @@ ModuleLoader::ModuleLoader(Interpreter& interpreter, fs::path projectDirectory)
     : m_interpreter(interpreter) {
     std::error_code ec;
     m_projectDirectory = fs::weakly_canonical(projectDirectory, ec);
-    if (ec) { m_projectDirectory = std::move(projectDirectory); }
+    if (ec) {
+        m_projectDirectory = std::move(projectDirectory);
+    }
 }
 
 ValuePtr ModuleLoader::load(const std::string& name, const std::optional<fs::path>& relativeTo) {
     fs::path base = m_projectDirectory;
+
     if (relativeTo && !isStdPath(*relativeTo)) {
         base = relativeTo->parent_path();
     } else if (!relativeTo && !m_loading.empty() && !isStdPath(m_loading.back())) {
@@ -58,20 +63,28 @@ ValuePtr ModuleLoader::load(const std::string& name, const std::optional<fs::pat
     std::ifstream file(path, std::ios::binary);
     std::ostringstream text;
     text << file.rdbuf();
+
     return loadSource(name, path, text.str(), false);
 }
 
 ValuePtr ModuleLoader::loadInternal(const std::string& name) {
     const std::string moduleName = trimLeadingSlash(name);
     const EnvPtr environment = modules::makeNativeModule(moduleName);
-    if (!environment) { throw ModuleNotFoundException(name, "internal module directory"); }
+
+    if (!environment) {
+        throw ModuleNotFoundException(name, "internal module directory");
+    }
+
     return std::make_shared<FalxModule>(moduleName, environment);
 }
 
 ValuePtr ModuleLoader::loadStd(const std::string& name) {
     const std::string moduleName = trimLeadingSlash(name);
     const auto source = modules::stdSource(moduleName);
-    if (!source) { throw ModuleNotFoundException(name, stdPath(moduleName).string()); }
+    if (!source) {
+        throw ModuleNotFoundException(name, stdPath(moduleName).string());
+    }
+
     return loadSource(moduleName, stdPath(moduleName), std::string(*source), true);
 }
 
@@ -79,7 +92,9 @@ ValuePtr ModuleLoader::loadSource(const std::string& name, const fs::path& path,
     if (std::ranges::find(m_loading, path) != m_loading.end()) {
         throw CircularModuleDependencyException(path, m_loading);
     }
-    if (const auto cached = m_cache.find(path); cached != m_cache.end()) { return cached->second; }
+    if (const auto cached = m_cache.find(path); cached != m_cache.end()) {
+        return cached->second;
+    }
 
     const EnvPtr moduleGlobals = Environment::create(m_interpreter.globals());
     moduleGlobals->define("require", makeRequireFunction(*this, path), false);
@@ -92,17 +107,19 @@ ValuePtr ModuleLoader::loadSource(const std::string& name, const fs::path& path,
     m_loading.push_back(path);
     const std::optional<fs::path> previousFile = m_interpreter.currentFile();
 
-    // Whatever happens, undo the bookkeeping; a failed module must not stay cached.
     const auto restore = [&](const bool failed) {
         m_interpreter.setCurrentFile(previousFile);
         m_loading.pop_back();
-        if (failed) { m_cache.erase(path); }
+        if (failed) {
+            m_cache.erase(path);
+        }
     };
 
     try {
         const auto tokens = lexer::Lexer(source, path.filename().string()).lex();
         const auto statements = parser::Parser(tokens).parse();
-        m_interpreter.setCurrentFile(isStandardLibrary ? previousFile : std::optional<fs::path>(path));
+
+        m_interpreter.setCurrentFile(isStandardLibrary ? previousFile : std::optional(path));
         m_interpreter.execute(statements, environment, exports);
     } catch (...) {
         restore(true);
@@ -120,7 +137,7 @@ ValuePtr makeRequireFunction(ModuleLoader& loader, std::optional<fs::path> relat
         if (separator == std::string::npos) { return loader.load(moduleName, relativeTo); }
 
         const std::string prefix = moduleName.substr(0, separator);
-        // "std::a::b" -> "/a/b", exactly like the Python implementation.
+
         std::string rest = moduleName.substr(separator);
         for (std::size_t at = 0; (at = rest.find("::", at)) != std::string::npos;) { rest.replace(at, 2, "/"); }
 

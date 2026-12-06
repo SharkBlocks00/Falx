@@ -9,10 +9,13 @@ namespace {
 
 const DiagnosticDefinition* definitionFor(const FalxException& exception) {
     const DiagnosticDefinition* definition = nullptr;
+
     if (const auto* thrown = dynamic_cast<const ThrownException*>(&exception)) {
         definition = DiagnosticRegistry::findByName(thrown->typeName());
     }
-    if (definition == nullptr) { definition = DiagnosticRegistry::find(typeid(exception)); }
+    if (definition == nullptr) {
+        definition = DiagnosticRegistry::find(typeid(exception));
+    }
     return definition;
 }
 

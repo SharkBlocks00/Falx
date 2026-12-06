@@ -38,8 +38,6 @@ public:
 };
 
 
-/// Types are compared by value: the constants below are `const` in a header, so each translation unit has its own copy
-/// and comparing the shared_ptrs themselves would never match across files.
 [[nodiscard]] inline bool sameType(const std::shared_ptr<const FalxType>& a, const std::shared_ptr<const FalxType>& b) {
     if (a == b) { return true; }
     return a && b && *a == *b;
@@ -192,7 +190,6 @@ public:
 
 class StructType final : public FalxType {
 private:
-    /// Shared on purpose: copies of a StructType (and recursive fields such as `next: Cell?`) must all see the same, still-growing info.
     std::shared_ptr<StructInfo> m_info;
 public:
     explicit StructType(StructInfo  info);

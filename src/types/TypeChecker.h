@@ -92,7 +92,7 @@ public:
     void checkBlock(const std::vector<std::shared_ptr<ast::Statement>>& statements);
     void checkStatement(const std::shared_ptr<ast::Statement>& statement);
 
-    TypeResolver resolver();
+    TypeResolver resolver() const;
     std::shared_ptr<const FalxType> resolveType(const ast::TypeExpressionPtr& annotation, bool allowVoid = false);
     std::shared_ptr<const FalxType> loadModule(const std::string& name, const ast::SourceLocation& location) override;
 

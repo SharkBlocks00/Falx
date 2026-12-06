@@ -9,7 +9,6 @@
 
 namespace falx::ast {
 
-/// Base class for everything that produces a value.
 class Expression {
 public:
     explicit Expression(SourceLocation location) : m_location(std::move(location)) {}
@@ -19,10 +18,8 @@ public:
 
     [[nodiscard]] const SourceLocation& getLocation() const { return m_location; }
 
-    /// Evaluates this expression in `environment`.
     [[nodiscard]] virtual runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const = 0;
 
-    /// Writes source-like text for diagnostics.
     virtual void print(std::ostream& os) const = 0;
 
 private:

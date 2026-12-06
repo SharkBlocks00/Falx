@@ -15,7 +15,6 @@ class NullLiteral final : public Expression {
 public:
     explicit NullLiteral(const tokens::Token& token) : Expression(token.getLocation()) {}
 
-
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;
 

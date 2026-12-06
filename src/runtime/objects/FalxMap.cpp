@@ -16,12 +16,17 @@ FalxMap::FalxMap(std::vector<Entry> entries) {
 }
 
 void FalxMap::requireHashable(const ValuePtr& key) {
-    if (!key->isHashable()) { throw CannotHashObjectException(key->asString(), key->getTypeName()); }
+    if (!key->isHashable()) {
+        throw CannotHashObjectException(key->asString(), key->getTypeName());
+    }
 }
 
 void FalxMap::rebuildIndex() {
     m_index.clear();
-    for (std::size_t i = 0; i < m_entries.size(); ++i) { m_index.emplace(m_entries[i].first, i); }
+
+    for (std::size_t i = 0; i < m_entries.size(); ++i) {
+        m_index.emplace(m_entries[i].first, i);
+    }
 }
 
 bool FalxMap::contains(const ValuePtr& key) const {
@@ -32,11 +37,13 @@ bool FalxMap::contains(const ValuePtr& key) const {
 ValuePtr FalxMap::find(const ValuePtr& key) const {
     requireHashable(key);
     const auto it = m_index.find(key);
+
     return it == m_index.end() ? nullptr : m_entries[it->second].second;
 }
 
 void FalxMap::put(const ValuePtr& key, const ValuePtr& value) {
     requireHashable(key);
+
     if (const auto it = m_index.find(key); it != m_index.end()) {
         m_entries[it->second].second = value;
         return;
@@ -48,7 +55,11 @@ void FalxMap::put(const ValuePtr& key, const ValuePtr& value) {
 void FalxMap::remove(const ValuePtr& key) {
     requireHashable(key);
     const auto it = m_index.find(key);
-    if (it == m_index.end()) { throw MapIndexInvalidException(key->asString(), m_entries.size()); }
+
+    if (it == m_index.end()) {
+        throw MapIndexInvalidException(key->asString(), m_entries.size());
+    }
+
     m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(it->second));
     rebuildIndex();
 }
@@ -61,22 +72,34 @@ void FalxMap::clear() {
 ValueList FalxMap::keysList() const {
     ValueList keys;
     keys.reserve(m_entries.size());
-    for (const Entry& entry : m_entries) { keys.push_back(entry.first); }
+    for (const Entry& entry : m_entries) {
+        keys.push_back(entry.first);
+    }
+
     return keys;
 }
 
 ValueList FalxMap::valuesList() const {
     ValueList values;
     values.reserve(m_entries.size());
-    for (const Entry& entry : m_entries) { values.push_back(entry.second); }
+    for (const Entry& entry : m_entries) {
+        values.push_back(entry.second);
+    }
+
     return values;
 }
 
 ValuePtr FalxMap::get(const std::string& name) {
-    // A stored key wins over the built-in `size`/methods; a missing key reads as null.
-    if (ValuePtr stored = find(makeString(name))) { return stored; }
-    if (name == "size") { return makeNumber(m_entries.size()); }
-    if (auto method = bindMethod(mapMethods(), shared_from_this(), name)) { return method; }
+    if (ValuePtr stored = find(makeString(name))) {
+        return stored;
+    }
+    if (name == "size") {
+        return makeNumber(m_entries.size());
+    }
+    if (auto method = bindMethod(mapMethods(), shared_from_this(), name)) {
+        return method;
+    }
+
     return makeNull();
 }
 
@@ -96,22 +119,28 @@ void FalxMap::indexAssign(const ValuePtr& key, const ValuePtr& value) {
 bool FalxMap::equalsValue(const ValuePtr& other) const {
     const auto map = std::dynamic_pointer_cast<const FalxMap>(other);
     if (!map || map->m_entries.size() != m_entries.size()) { return false; }
+
     for (const Entry& entry : m_entries) {
         const ValuePtr counterpart = map->find(entry.first);
         if (!counterpart || !entry.second->equalsValue(counterpart)) { return false; }
     }
+
     return true;
 }
 
 std::string FalxMap::repr() const {
     std::string text = "{";
+
     for (std::size_t i = 0; i < m_entries.size(); ++i) {
         if (i > 0) { text += ", "; }
         text += m_entries[i].first->repr() + ": " + m_entries[i].second->repr();
     }
+
     return text + "}";
 }
 
-ValuePtr makeMap(std::vector<FalxMap::Entry> entries) { return std::make_shared<FalxMap>(std::move(entries)); }
+ValuePtr makeMap(std::vector<FalxMap::Entry> entries) {
+    return std::make_shared<FalxMap>(std::move(entries));
+}
 
 } // namespace falx::runtime

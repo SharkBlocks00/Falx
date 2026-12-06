@@ -12,7 +12,11 @@ bool FalxBoolean::equalsValue(const ValuePtr& other) const {
     return boolean && boolean->m_value == m_value;
 }
 
-ValuePtr makeNull() { return std::make_shared<FalxNull>(); }
-ValuePtr makeBoolean(const bool value) { return std::make_shared<FalxBoolean>(value); }
+ValuePtr makeNull() {
+    return std::make_shared<FalxNull>();
+}
+ValuePtr makeBoolean(const bool value) {
+    return std::make_shared<FalxBoolean>(value);
+}
 
 } // namespace falx::runtime

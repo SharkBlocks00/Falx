@@ -7,8 +7,13 @@
 namespace falx::runtime {
 
 ValuePtr FalxExceptionValue::get(const std::string& name) {
-    if (name == "message") { return makeString(m_message); }
-    if (name == "type") { return makeString(m_typeName); }
+    if (name == "message") {
+        return makeString(m_message);
+    }
+    if (name == "type") {
+        return makeString(m_typeName);
+    }
+
     return FalxValue::get(name);
 }
 

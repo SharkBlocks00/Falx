@@ -50,25 +50,29 @@ bool isNull(const ValuePtr& value) {
 
 } // namespace
 
-// --- VariableExpression ---
 
 ValuePtr VariableExpression::evaluate(Interpreter&, const EnvPtr& environment) const {
-    return withLocationOnError(getLocation(), [&] { return environment->get(m_name); });
+    return withLocationOnError(getLocation(), [&] {
+        return environment->get(m_name);
+    });
 }
 
-void VariableExpression::print(std::ostream& os) const { os << m_name; }
+void VariableExpression::print(std::ostream& os) const {
+    os << m_name;
+}
 
-// --- AssignmentExpression ---
 
 ValuePtr AssignmentExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     ValuePtr value = m_value->evaluate(interpreter, environment);
+
     withLocationOnError(getLocation(), [&] { environment->assign(m_name, value); });
     return value;
 }
 
-void AssignmentExpression::print(std::ostream& os) const { os << m_name << " = " << *m_value; }
+void AssignmentExpression::print(std::ostream& os) const {
+    os << m_name << " = " << *m_value;
+}
 
-// --- BinaryExpression ---
 
 ValuePtr BinaryExpression::applyOperator(const tokens::TokenKind operatorKind, const ValuePtr& leftValue, const ValuePtr& rightValue) {
     using tokens::TokenKind;
@@ -93,8 +97,6 @@ ValuePtr BinaryExpression::evaluate(Interpreter& interpreter, const EnvPtr& envi
     const ValuePtr right = m_right->evaluate(interpreter, environment);
     const SourceLocation& location = getLocation();
 
-    // The value classes report operand *types*; here the actual operands are known, so the
-    // message is rebuilt with them and the location of this expression.
     try {
         return applyOperator(m_operator.getTokenKind(), left, right);
     } catch (const CannotMultiplyByValueException&) {
@@ -109,7 +111,7 @@ ValuePtr BinaryExpression::evaluate(Interpreter& interpreter, const EnvPtr& envi
         throw CannotEvaluateValueException(left->asString(), right->asString(), location);
     } catch (const CannotMinusFromValueException&) {
         throw CannotMinusFromValueException(left->asString(), right->asString(), location);
-    } catch (FalxException& e) { // comparison, division by zero, failed conversions
+    } catch (FalxException& e) { // comparison, division by zero, failed conversions, etc
         e.withLocation(location);
         throw;
     }
@@ -119,7 +121,6 @@ void BinaryExpression::print(std::ostream& os) const {
     os << *m_left << ' ' << tokens::to_string(m_operator.getTokenKind()) << ' ' << *m_right;
 }
 
-// --- LogicalExpression ---
 
 ValuePtr LogicalExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr left = m_left->evaluate(interpreter, environment);
@@ -137,10 +138,11 @@ void LogicalExpression::print(std::ostream& os) const {
     os << *m_left << ' ' << tokens::to_string(m_operator.getTokenKind()) << ' ' << *m_right;
 }
 
-// --- UnaryExpression ---
+
 
 ValuePtr UnaryExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr value = m_expression->evaluate(interpreter, environment);
+
     try {
         switch (m_operator.getTokenKind()) {
             case tokens::TokenKind::MINUS: {
@@ -163,29 +165,39 @@ void UnaryExpression::print(std::ostream& os) const {
     os << m_operator.getLexeme() << *m_expression;
 }
 
-// --- NullCoalesceExpression / OptionalChainExpression ---
 
 ValuePtr NullCoalesceExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     ValuePtr value = m_left->evaluate(interpreter, environment);
-    if (!isNull(value)) { return value; }
+
+    if (!isNull(value)) {
+        return value;
+    }
     return m_right->evaluate(interpreter, environment);
 }
 
-void NullCoalesceExpression::print(std::ostream& os) const { os << *m_left << " ?? " << *m_right; }
+void NullCoalesceExpression::print(std::ostream& os) const {
+    os << *m_left << " ?? " << *m_right;
+}
 
 ValuePtr OptionalChainExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     ValuePtr value = m_chain->evaluate(interpreter, environment);
     return runtime::isNullShortCircuit(value) ? runtime::makeNull() : value;
 }
 
-void OptionalChainExpression::print(std::ostream& os) const { os << *m_chain; }
+void OptionalChainExpression::print(std::ostream& os) const {
+    os << *m_chain;
+}
 
-// --- GetExpression ---
 
 ValuePtr GetExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr value = m_object->evaluate(interpreter, environment);
-    if (runtime::isNullShortCircuit(value)) { return value; }
-    if (m_optional && isNull(value)) { return runtime::nullShortCircuit(); }
+
+    if (runtime::isNullShortCircuit(value)) {
+        return value;
+    }
+    if (m_optional && isNull(value)) {
+        return runtime::nullShortCircuit();
+    }
 
     try {
         return value->get(m_property);
@@ -197,22 +209,30 @@ ValuePtr GetExpression::evaluate(Interpreter& interpreter, const EnvPtr& environ
     }
 }
 
-void GetExpression::print(std::ostream& os) const { os << *m_object << (m_optional ? "?." : ".") << m_property; }
+void GetExpression::print(std::ostream& os) const {
+    os << *m_object << (m_optional ? "?." : ".") << m_property;
+}
 
-// --- IndexExpression ---
 
 ValuePtr IndexExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr object = m_object->evaluate(interpreter, environment);
-    if (runtime::isNullShortCircuit(object)) { return object; }
-    if (m_optional && isNull(object)) { return runtime::nullShortCircuit(); }
+    if (runtime::isNullShortCircuit(object)) {
+        return object;
+    }
+    if (m_optional && isNull(object)) {
+        return runtime::nullShortCircuit();
+    }
 
     const ValuePtr index = m_index->evaluate(interpreter, environment);
-    return withLocationOnError(getLocation(), [&] { return object->index(index); });
+    return withLocationOnError(getLocation(), [&] {
+        return object->index(index);
+    });
 }
 
-void IndexExpression::print(std::ostream& os) const { os << *m_object << (m_optional ? "?[" : "[") << *m_index << ']'; }
+void IndexExpression::print(std::ostream& os) const {
+    os << *m_object << (m_optional ? "?[" : "[") << *m_index << ']';
+}
 
-// --- SetExpression ---
 
 ValuePtr SetExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     return withLocationOnError(getLocation(), [&]() -> ValuePtr {
@@ -230,13 +250,15 @@ ValuePtr SetExpression::evaluate(Interpreter& interpreter, const EnvPtr& environ
     });
 }
 
-void SetExpression::print(std::ostream& os) const { os << *m_object << '.' << m_property << " = " << *m_value; }
+void SetExpression::print(std::ostream& os) const {
+    os << *m_object << '.' << m_property << " = " << *m_value;
+}
 
-// --- IndexSetExpression ---
 
 ValuePtr IndexSetExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr object = m_object->evaluate(interpreter, environment);
     const ValuePtr index = m_index->evaluate(interpreter, environment);
+
     return withLocationOnError(getLocation(), [&]() -> ValuePtr {
         ValuePtr value;
         if (m_operator) {
@@ -251,9 +273,10 @@ ValuePtr IndexSetExpression::evaluate(Interpreter& interpreter, const EnvPtr& en
     });
 }
 
-void IndexSetExpression::print(std::ostream& os) const { os << *m_object << '[' << *m_index << "] = " << *m_value; }
+void IndexSetExpression::print(std::ostream& os) const {
+    os << *m_object << '[' << *m_index << "] = " << *m_value;
+}
 
-// --- FunctionCallExpression ---
 
 ValuePtr FunctionCallExpression::evaluate(Interpreter& interpreter, const EnvPtr& environment) const {
     const ValuePtr target = m_callee->evaluate(interpreter, environment);
@@ -292,14 +315,18 @@ void FunctionCallExpression::print(std::ostream& os) const {
     os << ')';
 }
 
-// --- DestructureAssignment ---
+
 
 const runtime::ValueList& DestructureAssignment::unpack(const ValuePtr& value, const std::size_t count, const SourceLocation& location) {
     const auto tuple = std::dynamic_pointer_cast<runtime::FalxTuple>(value);
-    if (!tuple) { throw UnexpectedTypeException("tuple", value->getTypeName(), location); }
+
+    if (!tuple) {
+        throw UnexpectedTypeException("tuple", value->getTypeName(), location);
+    }
     if (tuple->values().size() != count) {
         throw DestructureCountException(static_cast<std::int64_t>(count), static_cast<std::int64_t>(tuple->values().size()), location);
     }
+
     return tuple->values();
 }
 

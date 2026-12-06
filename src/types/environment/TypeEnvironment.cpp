@@ -190,7 +190,6 @@ void TypeEnvironment::narrow(const std::string &name, const std::shared_ptr<cons
     if (*type == *declared) {
         this->m_narrowed.erase(name);
 
-        // an outer scope may still hold a narrower fact that this must override
         if (const auto current = this->typeOf(name); current && !(**current == *declared)) {
             this->m_narrowed.insert_or_assign(name, declared);
         }

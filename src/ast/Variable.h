@@ -10,13 +10,13 @@ namespace falx::ast {
 
 class Variable : public runtime::FalxValue {
 private:
-    std::shared_ptr<runtime::FalxValue> m_value;
+    std::shared_ptr<FalxValue> m_value;
     bool m_mutable{true};
 public:
-    explicit Variable(std::shared_ptr<runtime::FalxValue> value, const bool _mutable = true)
+    explicit Variable(std::shared_ptr<FalxValue> value, const bool _mutable = true)
         : m_value(std::move(value)), m_mutable(_mutable) {}
 
-    bool operator==(const runtime::FalxValue &other) const override {
+    bool operator==(const FalxValue &other) const override {
         if (typeid(*this) != typeid(other)) return false;
 
         const auto &otherVar = static_cast<const Variable&>(other);
@@ -24,11 +24,11 @@ public:
         return *(this->m_value) == *(otherVar.m_value) && this->m_mutable == otherVar.m_mutable;
     }
 
-    [[nodiscard]] std::shared_ptr<runtime::FalxValue> getValue() const {
+    [[nodiscard]] std::shared_ptr<FalxValue> getValue() const {
         return m_value;
     }
 
-    void setValue(const std::shared_ptr<runtime::FalxValue>& value) {
+    void setValue(const std::shared_ptr<FalxValue>& value) {
         m_value = value;
     }
 
@@ -36,7 +36,7 @@ public:
         return m_mutable;
     }
 
-    [[nodiscard]] bool equalsValue(const std::shared_ptr<runtime::FalxValue> &other) const override {
+    [[nodiscard]] bool equalsValue(const std::shared_ptr<FalxValue> &other) const override {
         if (const auto* o = dynamic_cast<const Variable *>(other.get())) {
             return o->getValue() == getValue() && o->isMutable() == isMutable();
         }

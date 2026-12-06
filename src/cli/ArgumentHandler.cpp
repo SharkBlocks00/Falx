@@ -22,14 +22,24 @@ Arguments ArgumentHandler::handleArguments() const {
 
     const std::string& first = m_arguments.front();
 
-    if (first == "--version" || first == "-v") { result.command = Command::Version; return result; }
-    if (first == "--help" || first == "-h") { result.command = Command::Help; return result; }
+    if (first == "--version" || first == "-v") {
+        result.command = Command::Version; return result;
+    }
+    if (first == "--help" || first == "-h") {
+        result.command = Command::Help; return result;
+    }
 
     if (first == "run" || first == "--file" || first == "-f") {
         result.command = Command::Run;
-        if (m_arguments.size() < 2) { result.error = "the following arguments are required: file"; return result; }
-        if (m_arguments.size() > 2) { result.error = "unrecognized arguments: " + m_arguments[2]; return result; }
+        if (m_arguments.size() < 2) {
+            result.error = "the following arguments are required: file"; return result;
+        }
+        if (m_arguments.size() > 2) {
+            result.error = "unrecognized arguments: " + m_arguments[2]; return result;
+        }
+
         result.file = m_arguments[1];
+
         return result;
     }
 
@@ -37,10 +47,14 @@ Arguments ArgumentHandler::handleArguments() const {
         result.command = Command::Test;
         for (std::size_t i = 1; i < m_arguments.size(); ++i) {
             const std::string& argument = m_arguments[i];
+
             const auto value = [&](const std::string& flag) -> const std::string* {
-                if (i + 1 >= m_arguments.size()) { result.error = "argument " + flag + ": expected one argument"; return nullptr; }
+                if (i + 1 >= m_arguments.size()) {
+                    result.error = "argument " + flag + ": expected one argument"; return nullptr;
+                }
                 return &m_arguments[++i];
             };
+
             if (argument == "--update-snapshots") {
                 result.updateSnapshots = true;
             } else if (argument == "--filter") {
@@ -56,6 +70,7 @@ Arguments ArgumentHandler::handleArguments() const {
                 return result;
             }
         }
+
         return result;
     }
 

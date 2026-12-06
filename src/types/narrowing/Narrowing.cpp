@@ -21,8 +21,6 @@
 
 namespace falx::types {
 
-
-
 std::pair<Facts, Facts> conditionFacts(
     const std::shared_ptr<ast::Expression>& condition,
     const TypeLookup& lookup

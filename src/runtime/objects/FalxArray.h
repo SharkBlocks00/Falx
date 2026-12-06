@@ -25,7 +25,6 @@ public:
 
     // Operations used by the array methods.
     void push(const ValuePtr& value) { m_values.push_back(value); }
-    /// Removes and returns the last element, or null when empty.
     [[nodiscard]] ValuePtr pop();
     void insert(std::int64_t index, const ValuePtr& value);
     [[nodiscard]] ValuePtr remove(std::int64_t index);
@@ -33,7 +32,6 @@ public:
     [[nodiscard]] bool contains(const ValuePtr& value) const;
 
 private:
-    /// Converts a possibly negative index to a position, throwing if it is out of range.
     [[nodiscard]] std::size_t position(std::int64_t index) const;
 
     ValueList m_values;

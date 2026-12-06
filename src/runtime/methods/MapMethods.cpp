@@ -14,13 +14,29 @@ namespace {
 
 FalxMap& map(const ValuePtr& self) { return static_cast<FalxMap&>(*self); }
 
-ValuePtr keys(Interpreter&, const ValuePtr& self, ValueList&) { return makeArray(map(self).keysList()); }
-ValuePtr values(Interpreter&, const ValuePtr& self, ValueList&) { return makeArray(map(self).valuesList()); }
-ValuePtr isEmpty(Interpreter&, const ValuePtr& self, ValueList&) { return makeBoolean(map(self).empty()); }
-ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) { return makeBoolean(map(self).contains(args[0])); }
-ValuePtr copy(Interpreter&, const ValuePtr& self, ValueList&) { return makeMap(map(self).copyEntries()); }
-ValuePtr remove(Interpreter&, const ValuePtr& self, ValueList& args) { map(self).remove(args[0]); return self; }
-ValuePtr clear(Interpreter&, const ValuePtr& self, ValueList&) { map(self).clear(); return makeNull(); }
+ValuePtr keys(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeArray(map(self).keysList());
+}
+ValuePtr values(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeArray(map(self).valuesList());
+}
+ValuePtr isEmpty(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeBoolean(map(self).empty());
+}
+ValuePtr contains(Interpreter&, const ValuePtr& self, ValueList& args) {
+    return makeBoolean(map(self).contains(args[0]));
+}
+ValuePtr copy(Interpreter&, const ValuePtr& self, ValueList&) {
+    return makeMap(map(self).copyEntries());
+}
+ValuePtr remove(Interpreter&, const ValuePtr& self, ValueList& args) {
+    map(self).remove(args[0]);
+    return self;
+}
+ValuePtr clear(Interpreter&, const ValuePtr& self, ValueList&) {
+    map(self).clear();
+    return makeNull();
+}
 ValuePtr entries(Interpreter&, const ValuePtr& self, ValueList&) {
     ValueList pairs;
     for (const auto& [key, value] : map(self).entries()) { pairs.push_back(makeArray({key, value})); }
@@ -40,6 +56,8 @@ constexpr std::array<MethodSpec, 8> kMapMethods{{
 
 } // namespace
 
-std::span<const MethodSpec> mapMethods() { return kMapMethods; }
+std::span<const MethodSpec> mapMethods() {
+    return kMapMethods;
+}
 
 } // namespace falx::runtime

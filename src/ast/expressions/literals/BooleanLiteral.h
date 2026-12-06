@@ -14,7 +14,10 @@ namespace falx::ast {
 class BooleanLiteral final : public Expression {
 public:
     explicit BooleanLiteral(const tokens::Token& token);
-    [[nodiscard]] bool getValue() const { return m_value; }
+
+    [[nodiscard]] bool getValue() const {
+        return m_value;
+    }
 
     [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
     void print(std::ostream& os) const override;

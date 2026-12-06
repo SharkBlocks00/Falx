@@ -38,18 +38,21 @@ using runtime::Interpreter;
 
 namespace {
 
-/// Runs `body` in `scope`; stops at the first statement that does not complete normally.
+
 ExecResult runBody(const std::vector<std::shared_ptr<Statement>>& body, Interpreter& interpreter, const EnvPtr& scope) {
     for (const auto& statement : body) {
         ExecResult result = statement->execute(interpreter, scope);
         if (!result.isNormal()) { return result; }
     }
+
     return ExecResult::normal();
 }
 
 void printBody(std::ostream& os, const std::vector<std::shared_ptr<Statement>>& body) {
     os << "{ ";
-    for (const auto& statement : body) { os << *statement << "; "; }
+    for (const auto& statement : body) {
+        os << *statement << "; ";
+    }
     os << '}';
 }
 
@@ -60,52 +63,70 @@ bool isTruthy(const runtime::ValuePtr& value) {
 
 } // namespace
 
-// --- simple statements ---
-
 ExecResult ExpressionStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
-    m_expression->evaluate(interpreter, environment);
+    static_cast<void>(m_expression->evaluate(interpreter, environment));
+
     return ExecResult::normal();
 }
-void ExpressionStatement::print(std::ostream& os) const { os << *m_expression; }
+void ExpressionStatement::print(std::ostream& os) const {
+    os << *m_expression;
+}
 
-void BreakStatement::print(std::ostream& os) const { os << "break"; }
-void ContinueStatement::print(std::ostream& os) const { os << "continue"; }
+void BreakStatement::print(std::ostream& os) const {
+    os << "break";
+}
+void ContinueStatement::print(std::ostream& os) const {
+    os << "continue";
+}
 
 ExecResult ReturnStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
     return ExecResult::returned(m_value ? m_value->evaluate(interpreter, environment) : runtime::makeNull());
 }
 void ReturnStatement::print(std::ostream& os) const {
     os << "return";
-    if (m_value) { os << ' ' << *m_value; }
+    if (m_value) {
+        os << ' ' << *m_value;
+    }
 }
 
 ExecResult ThrowStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
     const runtime::ValuePtr thrown = m_value->evaluate(interpreter, environment);
+
     if (const auto exception = std::dynamic_pointer_cast<runtime::FalxExceptionValue>(thrown)) {
         exception->raise(getSourceLocation());
     }
     throw ExpectedValueException("throw expects an Exception value", getSourceLocation());
 }
-void ThrowStatement::print(std::ostream& os) const { os << "throw " << *m_value; }
+void ThrowStatement::print(std::ostream& os) const {
+    os << "throw " << *m_value;
+}
 
-// --- blocks and control flow ---
 
 ExecResult BlockStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
     return runBody(m_statements, interpreter, runtime::Environment::create(environment));
 }
-void BlockStatement::print(std::ostream& os) const { printBody(os, m_statements); }
+void BlockStatement::print(std::ostream& os) const {
+    printBody(os, m_statements);
+}
 
 ExecResult IfStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
     if (isTruthy(m_condition->evaluate(interpreter, environment))) {
         return runBody(m_statements, interpreter, runtime::Environment::create(environment));
     }
-    if (m_elseBody) { return m_elseBody->execute(interpreter, environment); }
+
+    if (m_elseBody) {
+        return m_elseBody->execute(interpreter, environment);
+    }
+
     return ExecResult::normal();
 }
 void IfStatement::print(std::ostream& os) const {
     os << "if " << *m_condition << ' ';
     printBody(os, m_statements);
-    if (m_elseBody) { os << " else " << *m_elseBody; }
+
+    if (m_elseBody) {
+        os << " else " << *m_elseBody;
+    }
 }
 
 ExecResult WhileStatement::execute(Interpreter& interpreter, const EnvPtr& environment) const {
@@ -115,9 +136,15 @@ ExecResult WhileStatement::execute(Interpreter& interpreter, const EnvPtr& envir
         if (!keepGoing) { break; }
 
         ExecResult result = runBody(m_body, interpreter, runtime::Environment::create(environment));
-        if (result.kind == Completion::Break) { break; }
-        if (result.kind == Completion::Return) { return result; }
+
+        if (result.kind == Completion::Break) {
+            break;
+        }
+        if (result.kind == Completion::Return) {
+            return result;
+        }
     }
+
     return ExecResult::normal();
 }
 void WhileStatement::print(std::ostream& os) const {
@@ -139,6 +166,7 @@ ExecResult ForeachStatement::execute(Interpreter& interpreter, const EnvPtr& env
         if (result.kind == Completion::Break) { break; }
         if (result.kind == Completion::Return) { return result; }
     }
+
     return ExecResult::normal();
 }
 void ForeachStatement::print(std::ostream& os) const {
@@ -146,7 +174,6 @@ void ForeachStatement::print(std::ostream& os) const {
     printBody(os, m_body);
 }
 
-// --- declarations ---
 
 ExecResult VariableDeclaration::execute(Interpreter& interpreter, const EnvPtr& environment) const {
     return executeTopLevel(interpreter, environment, nullptr);
@@ -154,6 +181,7 @@ ExecResult VariableDeclaration::execute(Interpreter& interpreter, const EnvPtr& 
 
 ExecResult VariableDeclaration::executeTopLevel(Interpreter& interpreter, const EnvPtr& environment, const EnvPtr& exports) const {
     const runtime::ValuePtr value = m_initializer->evaluate(interpreter, environment);
+
     try {
         environment->define(m_name, value, m_mutable);
         if (exports && m_exported) { exports->define(m_name, value, m_mutable); }
@@ -163,6 +191,7 @@ ExecResult VariableDeclaration::executeTopLevel(Interpreter& interpreter, const 
         e.withLocation(getSourceLocation());
         throw;
     }
+
     return ExecResult::normal();
 }
 void VariableDeclaration::print(std::ostream& os) const {
@@ -211,6 +240,7 @@ std::shared_ptr<runtime::UserFunction> FunctionDeclaration::createFunction(const
             throw DuplicateParameterException(parameter.getName(), getSourceLocation());
         }
     }
+
     return std::make_shared<runtime::UserFunction>(m_code, environment);
 }
 
@@ -230,6 +260,7 @@ ExecResult FunctionDeclaration::executeTopLevel(Interpreter&, const EnvPtr& envi
         }
         throw VariableAlreadyExistsException(m_name, getSourceLocation());
     }
+
     return ExecResult::normal();
 }
 void FunctionDeclaration::print(std::ostream& os) const {
@@ -248,26 +279,34 @@ ExecResult StructDeclaration::execute(Interpreter& interpreter, const EnvPtr& en
 
 ExecResult StructDeclaration::executeTopLevel(Interpreter&, const EnvPtr& environment, const EnvPtr& exports) const {
     try {
-        // Methods are kept in the definition only; they are not declared in the enclosing scope.
         std::vector<std::pair<std::string, std::shared_ptr<runtime::UserFunction>>> methods;
         methods.reserve(m_methods.size());
-        for (const auto& method : m_methods) { methods.emplace_back(method->getName(), method->createFunction(environment)); }
+        for (const auto& method : m_methods) {
+            methods.emplace_back(method->getName(), method->createFunction(environment));
+        }
 
         const auto definition = std::make_shared<const runtime::StructDefinition>(m_name, m_fields, std::move(methods), environment);
         const auto constructor = std::make_shared<runtime::StructConstructor>(definition);
 
         environment->define(m_name, constructor, false);
-        if (exports && m_exported) { exports->define(m_name, constructor, false); }
+        if (exports && m_exported) {
+            exports->define(m_name, constructor, false);
+        }
     } catch (FalxException& e) {
         e.withLocation(getSourceLocation());
         throw;
     }
+
     return ExecResult::normal();
 }
 void StructDeclaration::print(std::ostream& os) const {
     os << "struct " << m_name << " { ";
-    for (const auto& field : m_fields) { os << field.getName() << "; "; }
-    for (const auto& method : m_methods) { os << *method << "; "; }
+    for (const auto& field : m_fields) {
+        os << field.getName() << "; ";
+    }
+    for (const auto& method : m_methods) {
+        os << *method << "; ";
+    }
     os << '}';
 }
 
