@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Nothing here yet!
+
+## [0.4.0]
+
 ### Changed
 
 * Falx is now implemented in C++23 instead of Python, with the same syntax and features.
@@ -162,3 +166,4 @@ Initial implementation, ported from an earlier Java prototype.
 [0.1.0]: https://github.com/SharkBlocks00/Falx/releases/tag/v0.1.0
 [0.2.0]: https://github.com/SharkBlocks00/Falx/releases/tag/v0.2.0
 [0.3.0]: https://github.com/SharkBlocks00/Falx/releases/tag/v0.3.0
+[0.4.0]: https://github.com/SharkBlocks00/Falx/releases/tag/v0.4.0

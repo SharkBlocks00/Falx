@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     }
 
     switch (arguments.command) {
-        case Command::Version: std::cout << "Falx v0.3.0\n"; return 0;
+        case Command::Version: std::cout << "Falx v0.4.0\n"; return 0;
         case Command::Help: std::cout << ArgumentHandler::usage(); return 0;
         case Command::Run: return runFile(arguments.file);
         case Command::Test: return runTests(arguments.testDirectory, arguments.updateSnapshots, arguments.filter);

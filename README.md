@@ -4,7 +4,7 @@ A small, simple tree walking scripting language implemented in C++23.
 
 [![CI](https://github.com/SharkBlocks00/Falx/actions/workflows/ci.yml/badge.svg)](https://github.com/SharkBlocks00/Falx/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0-yellow.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.4.0-yellow.svg)](CHANGELOG.md)
 [![C++](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](https://isocpp.org)
 [![Status](https://img.shields.io/badge/status-experimental-red.svg)](#project-status)
 
