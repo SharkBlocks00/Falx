@@ -1,91 +1,82 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #include "FalxValue.h"
-#include "../../packages/Callable.h"
-#include "../../packages/NativeFunction.h"
 
-std::shared_ptr<FalxValue> FalxValue::get(const std::string& name) const {
-    if (const auto it = m_properties.find(name); it != m_properties.end()) {
-        return std::make_shared<FalxValue>(it->second());
-    }
+#include <functional>
 
-    if (const auto it = m_methods.find(name); it != m_methods.end()) {
-        return it->second;
-    }
+#include "../../diagnostics/exceptions/runtime/IndexExceptions.h"
+#include "../../diagnostics/exceptions/runtime/OperationExceptions.h"
+#include "../../diagnostics/exceptions/runtime/PropertyExceptions.h"
+#include "../../diagnostics/exceptions/runtime/TypingExceptions.h"
 
-    throw std::runtime_error{
-        getTypeName() + " has no property '" + name + "'"
-    };
+namespace falx::runtime {
+
+using namespace diagnostics;
+
+ValuePtr FalxValue::get(const std::string& name) {
+    throw CannotAccessPropertyException(getTypeName() + " has no property '" + name + "'");
 }
 
-void FalxValue::set(const std::string &name, const std::shared_ptr<FalxValue> &value) {
-    throw std::runtime_error{this->getTypeName() + " has no settable property '" + name + "'"};
+void FalxValue::set(const std::string& name, const ValuePtr&) {
+    throw CannotSetPropertyException(getTypeName(), name);
 }
 
-std::shared_ptr<FalxValue> FalxValue::index(const std::shared_ptr<FalxValue> &index) const {
-    throw std::runtime_error{this->getTypeName() + " is not indexable."};
+ValuePtr FalxValue::index(const ValuePtr&) {
+    throw ObjectIsNotIndexableException(getTypeName());
 }
 
-void FalxValue::indexAssign(const std::shared_ptr<FalxValue>& key, const std::shared_ptr<FalxValue>& value) {
-    throw std::runtime_error{this->getTypeName() + " is not indexable."};
+void FalxValue::indexAssign(const ValuePtr&, const ValuePtr&) {
+    throw ObjectIsNotIndexableException(getTypeName());
 }
 
-bool FalxValue::operator==(const FalxValue& other) const {
-    if (this->getTypeName() != other.getTypeName()) {
-        return false;
-    }
-    return true;
+ValuePtr FalxValue::add(const ValuePtr& other) {
+    throw CannotAddWithValueException(getTypeName(), other->asString());
 }
 
-std::string FalxValue::getTypeName() const {
-    return "object";
+ValuePtr FalxValue::minus(const ValuePtr& other) {
+    throw CannotMinusFromValueException(getTypeName(), other->asString());
 }
 
-std::shared_ptr<FalxValue> FalxValue::add(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
+ValuePtr FalxValue::multiply(const ValuePtr& other) {
+    throw CannotMultiplyByValueException(other->asString(), getTypeName());
 }
 
-std::shared_ptr<FalxValue> FalxValue::minus(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
+ValuePtr FalxValue::divide(const ValuePtr& other) {
+    throw CannotDivideByValueException(other->asString(), getTypeName());
 }
 
-std::shared_ptr<FalxValue> FalxValue::multiply(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
+ValuePtr FalxValue::modulo(const ValuePtr& other) {
+    throw CannotModWithValueException(getTypeName(), other->asString());
 }
 
-std::shared_ptr<FalxValue> FalxValue::divide(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
+int FalxValue::compareTo(const ValuePtr& other) {
+    throw CannotCompareToException(getTypeName(), other->asString());
 }
 
-std::shared_ptr<FalxValue> FalxValue::modulo(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
+bool FalxValue::equalsValue(const ValuePtr& other) const {
+    return other.get() == this;
 }
 
-int FalxValue::compareTo(const std::shared_ptr<FalxValue>& other) const {
-    throw std::runtime_error{""};
-}
-
-
-std::variant<int, double> FalxValue::asNumber() const {
-    throw std::runtime_error{""};
-}
-
-int FalxValue::asInt() const {
-    throw std::runtime_error{""};
-}
-
-bool FalxValue::asBool() const {
-    throw std::runtime_error{""};
-}
-
-double FalxValue::asDouble() const {
-    throw std::runtime_error{""};
+std::size_t FalxValue::hash() const {
+    return std::hash<const void*>{}(this);
 }
 
 std::string FalxValue::asString() const {
-    return this->getTypeName();
+    return "<" + getTypeName() + ">";
 }
 
+Number FalxValue::asNumber() const {
+    throw CannotConvertToTypeException(getTypeName(), "number");
+}
+
+std::int64_t FalxValue::asInt() const {
+    throw CannotConvertToTypeException(getTypeName(), "int");
+}
+
+double FalxValue::asDouble() const {
+    throw CannotConvertToTypeException(getTypeName(), "float");
+}
+
+bool FalxValue::asBool() const {
+    throw CannotConvertToTypeException(getTypeName(), "bool");
+}
+
+} // namespace falx::runtime

@@ -9,6 +9,8 @@
 #include <sstream>
 #include <utility>
 
+namespace falx::ast {
+
 FunctionTypeExpression::FunctionTypeExpression(const SourceLocation &location, std::vector<TypeExpressionPtr> parameters, TypeExpressionPtr returnType)
     : TypeExpression(location), m_parameters(std::move(parameters)), m_returnType(std::move(returnType)) {
     if (!m_returnType) {
@@ -46,3 +48,4 @@ std::string FunctionTypeExpression::toString() const {
     return result.str();
 }
 
+} // namespace falx::ast

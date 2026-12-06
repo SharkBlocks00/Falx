@@ -1,32 +1,28 @@
-//
-// Created by SharkBlocks00 on 10/28/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "FieldDefinition.h"
-#include "UserFunction.h"
+#include "../../ast/FieldDefinition.h"
+#include "../RuntimeFwd.h"
 
-class StructDefinition {
-private:
-    std::string m_name;
-    std::vector<FieldDefinition> m_fields;
-    std::map<std::string, UserFunction> m_methods;
-    Environment m_closure;
+namespace falx::runtime {
 
-public:
-    explicit StructDefinition(std::string name, std::vector<FieldDefinition> fields, std::map<std::string, UserFunction> methods, Environment closure)
-        : m_name(std::move(name)), m_fields(std::move(fields)), m_methods(std::move(methods)), m_closure(std::move(closure)) {}
+class UserFunction;
 
-    std::vector<FieldDefinition> const& getFields() const { return m_fields; }
-    std::map<std::string, UserFunction> const& getMethods() const { return m_methods; }
-    std::string const& getName() const { return m_name; }
-    Environment getClosure() const { return m_closure; }
+/// The shape of a struct as declared: its fields, its methods and the scope it was declared in.
+struct StructDefinition {
+    StructDefinition(std::string structName, std::vector<ast::FieldDefinition> structFields,
+                     std::vector<std::pair<std::string, std::shared_ptr<UserFunction>>> structMethods, EnvPtr declaringScope)
+        : name(std::move(structName)), fields(std::move(structFields)),
+          methods(std::move(structMethods)), closure(std::move(declaringScope)) {}
 
-    bool operator==(const StructDefinition& other) const {
-        return other.m_name == m_name && other.m_fields == m_fields && other.m_methods == m_methods;
-    }
+    std::string name;
+    std::vector<ast::FieldDefinition> fields;
+    std::vector<std::pair<std::string, std::shared_ptr<UserFunction>>> methods;
+    EnvPtr closure;
 };
+
+} // namespace falx::runtime

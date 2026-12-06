@@ -1,0 +1,4 @@
+// Expects: E7001
+
+struct P { name: String; }
+func f = define(p: P?) { output(p.name); }

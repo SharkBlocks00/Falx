@@ -7,6 +7,8 @@
 
 #include <string_view>
 
+namespace falx::diagnostics {
+
 enum class DiagnosticCode {
     // Runtime errors
     UNDEFINED_VARIABLE,
@@ -103,3 +105,5 @@ enum class DiagnosticCode {
 
 [[nodiscard]]
 std::string_view toString(DiagnosticCode code);
+
+} // namespace falx::diagnostics

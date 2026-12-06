@@ -10,6 +10,8 @@
 #include "../falxtype/FalxType.h"
 #include "../resolver/TypeResolver.h"
 
+namespace falx::types {
+
 
 std::shared_ptr<const FalxType> parseType(const std::string& text, const std::vector<std::string>& variables={});
 
@@ -165,3 +167,5 @@ const std::map<std::string, SignatureTable> INTERNAL_MODULES{
             }
         }
 };
+
+} // namespace falx::types

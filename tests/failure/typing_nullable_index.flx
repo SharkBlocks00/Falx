@@ -1,0 +1,4 @@
+// Expects: E7001
+
+let a: int[]? = null;
+output(a[0]);

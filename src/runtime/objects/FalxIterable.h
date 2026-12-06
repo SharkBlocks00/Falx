@@ -1,17 +1,16 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
-#include <memory>
-#include <vector>
 
-#include "FalxValue.h"
+#include "../RuntimeFwd.h"
 
+namespace falx::runtime {
+
+/// Mixin for values that `foreach` can loop over.
 class FalxIterable {
 public:
     virtual ~FalxIterable() = default;
 
-    [[nodiscard]] virtual std::vector<std::shared_ptr<FalxValue>> iterate() const = 0;
+    /// A snapshot of the elements, so the loop body may mutate the container safely.
+    [[nodiscard]] virtual ValueList iterate() const = 0;
 };
+
+} // namespace falx::runtime

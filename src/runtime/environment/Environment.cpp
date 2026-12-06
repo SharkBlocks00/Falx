@@ -1,87 +1,72 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #include "Environment.h"
 
-#include <utility>
+#include "../../diagnostics/exceptions/runtime/VariableExceptions.h"
+#include "../objects/FalxValue.h"
 
-Environment::Environment(std::shared_ptr<Environment> parent, const bool isStandardLibrary)
-    : m_parent(std::move(parent))
-{
-    this->m_isStandardLibrary = isStandardLibrary || (m_parent != nullptr && m_parent);
+namespace falx::runtime {
+
+using namespace diagnostics;
+
+Environment::Environment(EnvPtr parent, const bool isStandardLibrary)
+    : m_parent(std::move(parent)),
+      m_isStandardLibrary(isStandardLibrary || (m_parent && m_parent->isStandardLibrary())) {}
+
+EnvPtr Environment::create(EnvPtr parent, const bool isStandardLibrary) {
+    return std::make_shared<Environment>(std::move(parent), isStandardLibrary);
 }
 
-void Environment::define(const std::string& name, const std::shared_ptr<FalxValue>& value, const bool _mutable) {
-    if (this->m_variables.contains(name)) {
-        throw std::runtime_error{name + " is already defined."};
-    }
-
-    this->m_variables.insert({name, Variable(value, _mutable)});
+void Environment::define(const std::string& name, const ValuePtr& value, const bool isMutable) {
+    if (m_variables.contains(name)) { throw VariableAlreadyExistsException(name); }
+    m_variables.emplace(name, Variable{value, isMutable});
+    m_order.push_back(name);
 }
 
-void Environment::assign(const std::string& name, const std::shared_ptr<FalxValue>& value) {
-    if (const auto it = this->m_variables.find(name); it != this->m_variables.end()) {
-        if (!it->second.isMutable()) {
-            throw std::runtime_error{name + " is immutable."};
+void Environment::assign(const std::string& name, const ValuePtr& value) {
+    for (Environment* scope = this; scope != nullptr; scope = scope->m_parent.get()) {
+        if (const auto it = scope->m_variables.find(name); it != scope->m_variables.end()) {
+            if (!it->second.isMutable) { throw AssignToConstantException(name); }
+            it->second.value = value;
+            return;
         }
-        it->second.setValue(value);
-        return;
     }
-
-    if (this->m_parent != nullptr) {
-        this->m_parent->assign(name, value);
-        return;
-    }
-
-    throw std::runtime_error{name + " is not defined."};
+    throw UndefinedVariableException(name);
 }
 
 void Environment::checkAssignable(const std::string& name) const {
-    if (const auto it{this->m_variables.find(name)}; it != this->m_variables.end()) {
-        if (!it->second.isMutable()) {
-            throw std::runtime_error{name + " is immutable."};
+    for (const Environment* scope = this; scope != nullptr; scope = scope->m_parent.get()) {
+        if (const auto it = scope->m_variables.find(name); it != scope->m_variables.end()) {
+            if (!it->second.isMutable) { throw AssignToConstantException(name); }
+            return;
         }
-        return;
     }
-
-    if (this->m_parent != nullptr) {
-        this->m_parent->checkAssignable(name);
-        return;
-    }
-
-    throw std::runtime_error{name + " is not defined."};
+    throw UndefinedVariableException(name);
 }
 
-std::shared_ptr<FalxValue> Environment::get(const std::string& name) const {
-    if (const auto it{this->m_variables.find(name)}; it != this->m_variables.end()) {
-        return it->second.getValue();
-    }
-
-    if (this->m_parent != nullptr) {
-        return this->m_parent->get(name);
-    }
-
-    throw std::runtime_error{name + " is not defined."};
+void Environment::assignLocal(const std::string& name, const ValuePtr& value) {
+    const auto it = m_variables.find(name);
+    if (it == m_variables.end()) { throw UndefinedVariableException(name); }
+    if (!it->second.isMutable) { throw AssignToConstantException(name); }
+    it->second.value = value;
 }
 
-std::shared_ptr<FalxValue> Environment::getLocal(const std::string &name) const {
-    if (const auto it{this->m_variables.find(name)}; it != this->m_variables.end()) {
-        return it->second.getValue();
-    }
-
-    throw std::runtime_error{name + " is not defined."};
-}
-
-void Environment::assignLocal(const std::string& name, const std::shared_ptr<FalxValue>& value) {
-    if (const auto it{this->m_variables.find(name)}; it != this->m_variables.end()) {
-        if (!it->second.isMutable()) {
-            throw std::runtime_error{name + " is immutable."};
+ValuePtr Environment::get(const std::string& name) const {
+    for (const Environment* scope = this; scope != nullptr; scope = scope->m_parent.get()) {
+        if (const auto it = scope->m_variables.find(name); it != scope->m_variables.end()) {
+            return it->second.value;
         }
-        it->second.setValue(value);
-        return;
     }
-
-    throw std::runtime_error{name + " is not defined."};
+    throw UndefinedVariableException(name);
 }
+
+ValuePtr Environment::getLocal(const std::string& name) const {
+    const auto it = m_variables.find(name);
+    if (it == m_variables.end()) { throw UndefinedVariableException(name); }
+    return it->second.value;
+}
+
+const Variable* Environment::findLocal(const std::string& name) const {
+    const auto it = m_variables.find(name);
+    return it == m_variables.end() ? nullptr : &it->second;
+}
+
+} // namespace falx::runtime

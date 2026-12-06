@@ -7,17 +7,20 @@
 #pragma once
 #include "TokenKind.h"
 
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <type_traits>
 
 #include "../ast/SourceLocation.h"
 
+namespace falx::tokens {
+
 using Literal = std::variant<
     std::monostate,
     bool,
     double,
-    int,
+    std::int64_t,
     std::string
 >;
 
@@ -42,14 +45,16 @@ private:
     TokenKind m_tokenKind;
     std::string m_lexeme;
     Literal m_literal;
-    SourceLocation m_location;
+    ast::SourceLocation m_location;
 public:
-    Token(TokenKind tokenKind, std::string lexeme, Literal literal, SourceLocation location);
+    Token(TokenKind tokenKind, std::string lexeme, Literal literal, ast::SourceLocation location);
 
     [[nodiscard]] std::string asString() const;
     [[nodiscard]] TokenKind getTokenKind() const;
     [[nodiscard]] std::string getLexeme() const;
     [[nodiscard]] Literal getLiteral() const;
-    [[nodiscard]] SourceLocation getLocation() const;
+    [[nodiscard]] ast::SourceLocation getLocation() const;
 
 };
+
+} // namespace falx::tokens

@@ -1,46 +1,26 @@
-//
-// Created by SharkBlocks00 on 10/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../../Expression.h"
-#include "../../../runtime/objects/advanced/FalxMap.h"
-#include "../../../runtime/objects/advanced/FalxString.h"
 
-class MapLiteral : public Expression {
-private:
-    std::map<std::string, std::shared_ptr<Expression>> m_values{};
+namespace falx::ast {
+
+class MapLiteral final : public Expression {
 public:
-    explicit MapLiteral(const SourceLocation& location, const std::map<std::string, std::shared_ptr<Expression>>& values)
-        : Expression(location) , m_values(values) {}
+    /// `values` keeps source order; a repeated key keeps its first position and takes the last value.
+    MapLiteral(SourceLocation location, std::vector<std::pair<std::string, std::shared_ptr<Expression>>> values) : Expression(std::move(location)), m_values(std::move(values)) {}
+    [[nodiscard]] const std::vector<std::pair<std::string, std::shared_ptr<Expression>>>& getValues() const { return m_values; }
 
-    [[nodiscard]] std::shared_ptr<FalxValue> evaluate(const Interpreter& interpreter, Environment& environment) const override {
-        std::map<std::shared_ptr<FalxValue>, std::shared_ptr<FalxValue>> elements{};
+    [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
 
-        for (const auto& [key, expr] : this->m_values) {
-            const std::shared_ptr<FalxValue>& value = expr->evaluate(interpreter, environment);
-            elements[std::make_unique<FalxValue>(FalxString{key})] = value;
-        }
-
-        return std::make_unique<FalxMap>(FalxMap{elements});
-    }
-
-    [[nodiscard]] std::map<std::string, std::shared_ptr<Expression>> getValues() const { return m_values; }
-    [[nodiscard]] auto astChildren() const { return std::tie(m_values); }
-
-    void print(std::ostream &os) const override {
-        os << "MapLiteral(";
-        for (const auto& [key, expr] : this->m_values) {
-            os << key << " : ";
-
-            if (expr) {
-                expr->print(os);
-            } else {
-                os << "(null)";
-            }
-        }
-
-        os << ")";
-    }
+private:
+    std::vector<std::pair<std::string, std::shared_ptr<Expression>>> m_values;
 };
+
+} // namespace falx::ast

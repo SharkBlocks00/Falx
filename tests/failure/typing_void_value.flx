@@ -1,0 +1,4 @@
+// Expects: E7005
+
+func f = define(): void { return; }
+let x = f();

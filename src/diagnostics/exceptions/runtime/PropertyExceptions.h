@@ -1,17 +1,25 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "FalxRuntimeException.h"
 
+
+namespace falx::diagnostics {
+
 class CannotAccessPropertyException : public FalxRuntimeException {
+public:
     using FalxRuntimeException::FalxRuntimeException;
 };
 
 class CannotSetPropertyException : public FalxRuntimeException {
 public:
-    explicit CannotSetPropertyException(const std::string& object, const std::string& property, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("'" + object + "' has no settable property '" + property + "'", location) {}
+    CannotSetPropertyException(const std::string& obj, const std::string& propertyName, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("'") + std::string(obj) + std::string("' has no settable property '") + std::string(propertyName) + std::string("'"), location) {}
 };
+
+} // namespace falx::diagnostics

@@ -11,12 +11,16 @@
 #include "../ast/SourceLocation.h"
 #include "code/DiagnosticCode.hpp"
 
+namespace falx::diagnostics {
+
 struct Diagnostic {
     DiagnosticCode code;
     DiagnosticSeverity severity;
     std::string message;
-    std::optional<SourceLocation> location{std::nullopt};
+    std::optional<ast::SourceLocation> location{std::nullopt};
 
     std::vector<std::string> notes;
     std::vector<std::string> help;
 };
+
+} // namespace falx::diagnostics

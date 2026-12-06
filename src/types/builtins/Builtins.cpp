@@ -4,8 +4,11 @@
 //
 
 #include "Builtins.h"
+#include "../../diagnostics/DiagnosticRegistry.h"
 
 #include <ranges>
+
+namespace falx::types {
 
 // SignatureTable
 
@@ -71,7 +74,7 @@ std::map<std::string, std::shared_ptr<const FalxType> > SignatureTable::asDict()
 }
 
 std::shared_ptr<const FalxType> parseType(const std::string& text, const std::vector<std::string>& variables) {
-    const auto expression = Parser{Lexer{text, "<builtin>"}.lex()}.parseTypeAnnotation();
+    const auto expression = parser::Parser{lexer::Lexer{text, "<builtin>"}.lex()}.parseTypeAnnotation();
 
     TypeResolver resolver{
         [](const std::string&) -> std::optional<StructType> { return std::nullopt; },
@@ -90,14 +93,14 @@ std::optional<std::shared_ptr<const FalxType>> builtinMember(const std::shared_p
     if (const auto* array = dynamic_cast<const ArrayType*>(receiver.get())) {
         const auto member = ARRAY_MEMBERS.get(name);
 
-        if (!member) return nullptr;
+        if (!member) return std::nullopt;
         return substitute(member.value(), {{"T", array->getElementType()}});
     }
 
     if (const auto* map = dynamic_cast<const MapType*>(receiver.get())) {
         const auto member = MAP_MEMBERS.get(name);
 
-        if (!member) return nullptr;
+        if (!member) return std::nullopt;
         return substitute(member.value(), {{"K", map->getKeyType()}, {"V", map->getValueType()}});
     }
 
@@ -105,7 +108,7 @@ std::optional<std::shared_ptr<const FalxType>> builtinMember(const std::shared_p
         return TUPLE_MEMBERS.get(name);
     }
 
-    return nullptr;
+    return std::nullopt;
 }
 
 std::vector<std::string> builtinMemberNames(const std::shared_ptr<const FalxType> &receiver) {
@@ -135,12 +138,17 @@ std::optional<ModuleType> internalModule(const std::string& name) {
             const auto constructor = std::make_shared<FunctionType>(
                 con->getParameterTypes(),
                 con->getReturnType(),
-                std::nullopt
+                static_cast<std::size_t>(0)
             );
 
             std::map<std::string, std::shared_ptr<const FalxType>> exports{
                     {"Exception", constructor}
             };
+
+            // Every exception the language can raise can also be constructed from a script.
+            for (const auto* definition : diagnostics::DiagnosticRegistry::allDefinitions()) {
+                if (definition->name != "FalxThrowable") { exports[definition->name] = constructor; }
+            }
 
             return ModuleType{"exceptions", exports};
         }
@@ -153,3 +161,5 @@ std::optional<ModuleType> internalModule(const std::string& name) {
 
     return ModuleType{name, it->second.asDict()};
 }
+
+} // namespace falx::types

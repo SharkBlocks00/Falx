@@ -1,28 +1,28 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
 #include "FalxValue.h"
 
-class FalxBoolean : public FalxValue {
-private:
-    bool m_value;
+namespace falx::runtime {
+
+class FalxBoolean final : public FalxValue {
 public:
     explicit FalxBoolean(const bool value) : m_value(value) {}
 
-    [[nodiscard]] bool equalsValue(const std::shared_ptr<FalxValue>& other) const override{
-        const auto* boolean = dynamic_cast<const FalxBoolean*>(other.get());
-        if (!boolean) { return false; }
+    [[nodiscard]] bool value() const { return m_value; }
 
-        return this->m_value == boolean->getValue();
-    }
-
-    [[nodiscard]] bool getValue() const { return this->m_value; }
-    [[nodiscard]] bool asBool() const override { return this->m_value; }
-    [[nodiscard]] std::string asString() const override { return this->m_value ? "true" : "false"; }
-    [[nodiscard]] int asInt() const override { return std::stoi(this->asString()); }
-    [[nodiscard]] double asDouble() const override { return std::stod(this->asString()); }
+    [[nodiscard]] bool equalsValue(const ValuePtr& other) const override;
+    [[nodiscard]] bool isHashable() const override { return true; }
+    [[nodiscard]] std::size_t hash() const override { return m_value ? 0x74727565U : 0x66616c73U; }
     [[nodiscard]] std::string getTypeName() const override { return "boolean"; }
+    [[nodiscard]] std::string asString() const override { return m_value ? "true" : "false"; }
+    [[nodiscard]] std::int64_t asInt() const override { return m_value ? 1 : 0; }
+    [[nodiscard]] double asDouble() const override { return m_value ? 1.0 : 0.0; }
+    [[nodiscard]] bool asBool() const override { return m_value; }
+
+private:
+    bool m_value;
 };
+
+[[nodiscard]] ValuePtr makeBoolean(bool value);
+
+} // namespace falx::runtime

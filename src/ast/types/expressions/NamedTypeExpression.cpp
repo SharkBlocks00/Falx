@@ -8,6 +8,8 @@
 #include<sstream>
 #include <utility>
 
+namespace falx::ast {
+
 NamedTypeExpression::NamedTypeExpression(const SourceLocation &location, std::string name, std::vector<TypeExpressionPtr> arguments)
     : TypeExpression(location), m_name(std::move(name)), m_arguments(std::move(arguments)) {}
 
@@ -37,3 +39,5 @@ std::string NamedTypeExpression::toString() const {
     result << ">";
     return result.str();
 }
+
+} // namespace falx::ast

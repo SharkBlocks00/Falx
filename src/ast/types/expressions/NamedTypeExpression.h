@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+namespace falx::ast {
+
 class NamedTypeExpression final : public TypeExpression {
 private:
     std::string m_name;
@@ -27,3 +29,4 @@ public:
     [[nodiscard]] std::string toString() const override;
 };
 
+} // namespace falx::ast

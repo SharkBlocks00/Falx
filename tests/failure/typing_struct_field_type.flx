@@ -1,0 +1,5 @@
+// Expects: E7000
+
+struct P { hp: int = 10; }
+let p = P();
+p.hp = "dead";

@@ -7,7 +7,9 @@
 
 #include <utility>
 
-Token::Token(const TokenKind tokenKind, std::string lexeme, Literal literal, SourceLocation location)
+namespace falx::tokens {
+
+Token::Token(const TokenKind tokenKind, std::string lexeme, Literal literal, ast::SourceLocation location)
     : m_tokenKind(tokenKind), m_lexeme(std::move(lexeme)), m_literal(std::move(literal)), m_location(std::move(location)) {}
 
 [[nodiscard]] std::string Token::asString() const {
@@ -22,10 +24,12 @@ Token::Token(const TokenKind tokenKind, std::string lexeme, Literal literal, Sou
     return m_literal;
 }
 
-[[nodiscard]] SourceLocation Token::getLocation() const {
+[[nodiscard]] ast::SourceLocation Token::getLocation() const {
     return m_location;
 }
 
 [[nodiscard]] std::string Token::getLexeme() const {
     return m_lexeme;
 }
+
+} // namespace falx::tokens

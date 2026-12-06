@@ -6,6 +6,8 @@
 #pragma once
 #include <string>
 
+namespace falx::diagnostics {
+
 enum class DiagnosticSeverity {
     ERROR,
     WARNING,
@@ -21,3 +23,5 @@ enum class DiagnosticSeverity {
         default: return "UNKNOWN";
     }
 }
+
+} // namespace falx::diagnostics

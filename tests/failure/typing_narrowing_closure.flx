@@ -1,0 +1,8 @@
+// Expects: E7001
+
+func f = define(s: String?) {
+    if (s != null) {
+        func g = define() { return s.length; }
+        return g;
+    }
+}

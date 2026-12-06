@@ -1,21 +1,19 @@
-//
-// Created by SharkBlocks00 on 10/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
 #include "FalxValue.h"
 
-class FalxNull : public FalxValue {
+namespace falx::runtime {
+
+class FalxNull final : public FalxValue {
 public:
-    FalxNull() : FalxValue() {};
-
-    [[nodiscard]] std::shared_ptr<FalxValue> INSTANCE() { return std::make_shared<FalxNull>(*this); }
-    [[nodiscard]] std::string asString() const override { return "null"; }
-    [[nodiscard]] bool equalsValue(const std::shared_ptr<FalxValue> &other) const override {
-        return other != nullptr && dynamic_cast<const FalxNull*>(other.get()) != nullptr;
-    }
-
+    [[nodiscard]] bool equalsValue(const ValuePtr& other) const override;
+    [[nodiscard]] bool isHashable() const override { return true; }
+    [[nodiscard]] std::size_t hash() const override { return 0x6e756c6cU; }
     [[nodiscard]] std::string getTypeName() const override { return "null"; }
-
+    [[nodiscard]] std::string asString() const override { return "null"; }
 };
+
+/// Creates a null value.
+[[nodiscard]] ValuePtr makeNull();
+
+} // namespace falx::runtime

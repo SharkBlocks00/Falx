@@ -12,39 +12,27 @@
 #include "../../ast/Expression.h"
 #include "../../ast/Statement.h"
 
-bool terminates(const std::vector<std::shared_ptr<Statement>>& statements, bool loopJumps = false);
-bool iTerminates(const std::shared_ptr<Statement>& statement, bool loopJumps);
+namespace falx::types {
 
-bool containsBreak(const std::vector<std::shared_ptr<Statement>>& statements);
+bool terminates(const std::vector<std::shared_ptr<ast::Statement>>& statements, bool loopJumps = false);
+bool iTerminates(const std::shared_ptr<ast::Statement>& statement, bool loopJumps);
 
-std::vector<ASTNode> children(const ASTNode& node);
+bool containsBreak(const std::vector<std::shared_ptr<ast::Statement>>& statements);
 
-template<typename T, std::enable_if_t<std::is_base_of_v<Statement, T> || std::is_base_of_v<Expression, T>, int> = 0>
-std::vector<ASTNode> children(const std::shared_ptr<T>& node) {
-    if (!node) return {};
-    if constexpr (has_ast_children<T>::value) {
-        return flattenASTChildren(*node);
-    } else if constexpr (std::is_base_of_v<Statement, T>) {
-        return children(ASTNode{std::static_pointer_cast<Statement>(node)});
+std::vector<ast::ASTNode> children(const ast::ASTNode& node);
+
+std::vector<ast::ASTNode> walk(const ast::ASTNode& node);
+
+template<typename T, std::enable_if_t<std::is_base_of_v<ast::Statement, T> || std::is_base_of_v<ast::Expression, T>, int> = 0>
+std::vector<ast::ASTNode> walk(const std::shared_ptr<T>& node) {
+    if constexpr (std::is_base_of_v<ast::Statement, T>) {
+        return walk(ast::ASTNode{std::static_pointer_cast<ast::Statement>(node)});
     } else {
-        return children(ASTNode{std::static_pointer_cast<Expression>(node)});
+        return walk(ast::ASTNode{std::static_pointer_cast<ast::Expression>(node)});
     }
 }
 
-template<typename T>
-std::vector<ASTNode> iFlatten(const T& value) { return flattenASTChildren(value); }
+std::set<std::string> assignedNames(const std::vector<std::shared_ptr<ast::Statement>>& statements);
+std::set<std::string> declaredNames(const std::vector<std::shared_ptr<ast::Statement>>& statements);
 
-
-std::vector<ASTNode> walk(const ASTNode& node);
-
-template<typename T, std::enable_if_t<std::is_base_of_v<Statement, T> || std::is_base_of_v<Expression, T>, int> = 0>
-std::vector<ASTNode> walk(const std::shared_ptr<T>& node) {
-    if constexpr (std::is_base_of_v<Statement, T>) {
-        return walk(ASTNode{std::static_pointer_cast<Statement>(node)});
-    } else {
-        return walk(ASTNode{std::static_pointer_cast<Expression>(node)});
-    }
-}
-
-std::set<std::string> assignedNames(const std::vector<std::shared_ptr<Statement>>& statements);
-std::set<std::string> declaredNames(const std::vector<std::shared_ptr<Statement>>& statements);
+} // namespace falx::types

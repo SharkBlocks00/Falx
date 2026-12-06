@@ -1,0 +1,15 @@
+export struct Point {
+    x: int = 0;
+    y: int = 0;
+    label: String?;
+
+    func describe = define(): String {
+        return "(" + x + ", " + y + ")";
+    }
+}
+
+export func origin = define(): Point {
+    return Point();
+}
+
+export const unit: float = 1.0;

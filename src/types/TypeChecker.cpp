@@ -18,9 +18,12 @@
 #include "../diagnostics/exceptions/runtime/VariableExceptions.h"
 #include "../lexer/Lexer.h"
 #include "../parser/Parser.h"
+#include "../modules/NativeModules.h"
 #include "analysis/StatementAnalysis.h"
 #include "builtins/Builtins.h"
 #include "relations/TypeRelations.hpp"
+
+namespace falx::types {
 
 std::shared_ptr<TypeEnvironment> makeBuiltinScope() {
     auto scope = TypeEnvironment{};
@@ -34,7 +37,7 @@ std::shared_ptr<TypeEnvironment> makeBuiltinScope() {
 }
 
 // TypeChecker
-void TypeChecker::check(const std::vector<std::shared_ptr<Statement> > &statements) {
+void TypeChecker::check(const std::vector<std::shared_ptr<ast::Statement> > &statements) {
     this->checkBlock(statements);
 }
 
@@ -42,7 +45,7 @@ void TypeChecker::defineBuiltin(const std::string &name, const std::shared_ptr<c
     static_cast<void>(this->m_topScope->define(name, type, false, "builtin"));
 }
 
-void TypeChecker::checkBlock(const std::vector<std::shared_ptr<Statement> > &statements) {
+void TypeChecker::checkBlock(const std::vector<std::shared_ptr<ast::Statement> > &statements) {
     this->prepareBlock(statements);
 
     for (const auto& statement : statements) {
@@ -50,37 +53,39 @@ void TypeChecker::checkBlock(const std::vector<std::shared_ptr<Statement> > &sta
     }
 }
 
-void TypeChecker::checkStatement(const std::shared_ptr<Statement> &statement) {
+void TypeChecker::checkStatement(const std::shared_ptr<ast::Statement> &statement) {
     if (!statement) {
         return;
     }
 
-    if (const auto* node = dynamic_cast<const ExpressionStatement*>(statement.get())) {
+    if (const auto* node = dynamic_cast<const ast::ExpressionStatement*>(statement.get())) {
         this->statement_ExpressionStatement(*node);
-    } else if (const auto* node = dynamic_cast<const BreakStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::BreakStatement*>(statement.get())) {
         this->statement_BreakStatement(*node);
-    } else if (const auto* node = dynamic_cast<const ContinueStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::ContinueStatement*>(statement.get())) {
         this->statement_ContinueStatement(*node);
-    } else if (const auto* node = dynamic_cast<const BlockStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::BlockStatement*>(statement.get())) {
         this->statement_BlockStatement(*node);
-    } else if (const auto* node = dynamic_cast<const VariableDeclaration*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::VariableDeclaration*>(statement.get())) {
         this->statement_VariableDeclaration(*node);
-    } else if (const auto* node = dynamic_cast<const DestructureDeclaration*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::DestructureDeclaration*>(statement.get())) {
         this->statement_DestructureDeclaration(*node);
-    } else if (const auto* node = dynamic_cast<const IfStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::IfStatement*>(statement.get())) {
         this->statement_IfStatement(*node);
-    } else if (const auto* node = dynamic_cast<const WhileStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::WhileStatement*>(statement.get())) {
         this->statement_WhileStatement(*node);
-    } else if (const auto* node = dynamic_cast<const ForeachStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::ForeachStatement*>(statement.get())) {
         this->statement_ForeachStatement(*node);
-    } else if (const auto* node = dynamic_cast<const FunctionDeclaration*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::FunctionDeclaration*>(statement.get())) {
         this->statement_FunctionDeclaration(*node);
-    } else if (const auto* node = dynamic_cast<const ReturnStatement*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::ReturnStatement*>(statement.get())) {
         this->statement_ReturnStatement(*node);
-    } else if (const auto* node = dynamic_cast<const StructDeclaration*>(statement.get())) {
+    } else if (const auto* node = dynamic_cast<const ast::StructDeclaration*>(statement.get())) {
         this->statement_StructDeclaration(*node);
+    } else if (const auto* node = dynamic_cast<const ast::ThrowStatement*>(statement.get())) {
+        this->statement_ThrowStatement(*node);
     } else {
-        throw TypeCheckError("Type checking is not implemented for statement.", statement->getSourceLocation());
+        throw diagnostics::TypeCheckError("Type checking is not implemented for statement.", statement->getSourceLocation());
     }
 }
 
@@ -96,7 +101,7 @@ TypeResolver TypeChecker::resolver() {
     };
 }
 
-std::shared_ptr<const FalxType> TypeChecker::resolveType(const TypeExpressionPtr &annotation, bool allowVoid) {
+std::shared_ptr<const FalxType> TypeChecker::resolveType(const ast::TypeExpressionPtr &annotation, bool allowVoid) {
     return this->resolver().resolve(annotation, allowVoid);
 }
 
@@ -126,7 +131,7 @@ std::optional<StructType> TypeChecker::iFindStruct(const std::string &name) cons
     return this->m_environment->findStruct(name);
 }
 
-void TypeChecker::prepareBlock(const std::vector<std::shared_ptr<Statement> > &statements) {
+void TypeChecker::prepareBlock(const std::vector<std::shared_ptr<ast::Statement> > &statements) {
     const auto names = declaredNames(statements);
 
     for (const auto& name : names) {
@@ -135,10 +140,10 @@ void TypeChecker::prepareBlock(const std::vector<std::shared_ptr<Statement> > &s
         }
     }
 
-    std::vector<const StructDeclaration*> declarations;
+    std::vector<const ast::StructDeclaration*> declarations;
 
     for (const auto& statement : statements) {
-        if (const auto* expr = dynamic_cast<const StructDeclaration*>(statement.get())) {
+        if (const auto* expr = dynamic_cast<const ast::StructDeclaration*>(statement.get())) {
             declarations.push_back(expr);
         }
     }
@@ -167,14 +172,24 @@ std::optional<std::string> TypeChecker::iOrigin() const {
 
 // Statements
 
-void TypeChecker::statement_ExpressionStatement(const ExpressionStatement &node) {
+void TypeChecker::statement_ExpressionStatement(const ast::ExpressionStatement &node) {
     static_cast<void>(this->infer(node.getExpression()));
 }
 
-void TypeChecker::statement_BreakStatement(const BreakStatement &node) {}
-void TypeChecker::statement_ContinueStatement(const ContinueStatement &node) {}
+void TypeChecker::statement_ThrowStatement(const ast::ThrowStatement &node) {
+    const auto thrown = this->inferValue(node.getValue());
 
-void TypeChecker::statement_BlockStatement(const BlockStatement &node) {
+    for (const auto& member : membersOf(thrown)) {
+        if (!sameType(member, EXCEPTION) && !sameType(member, ANY)) {
+            throw diagnostics::ExpectedValueException("throw expects an Exception value, but got '" + thrown->toString() + "'", node.getSourceLocation());
+        }
+    }
+}
+
+void TypeChecker::statement_BreakStatement(const ast::BreakStatement &) {}
+void TypeChecker::statement_ContinueStatement(const ast::ContinueStatement &) {}
+
+void TypeChecker::statement_BlockStatement(const ast::BlockStatement &node) {
     std::map<std::string, std::shared_ptr<const FalxType>> carried;
 
     this->scope([&](const TypeEnvironment& block) {
@@ -190,7 +205,7 @@ void TypeChecker::statement_BlockStatement(const BlockStatement &node) {
     this->m_environment->narrowAll(carried);
 }
 
-void TypeChecker::statement_VariableDeclaration(const VariableDeclaration &node) {
+void TypeChecker::statement_VariableDeclaration(const ast::VariableDeclaration &node) {
     const auto& declared = node.getTypeAnnotation()? this->resolveType(node.getTypeAnnotation()) : nullptr;
     const auto value = this->inferValue(node.getInitializer(), declared);
 
@@ -215,17 +230,17 @@ void TypeChecker::statement_VariableDeclaration(const VariableDeclaration &node)
     this->iExport(node.isExported(), node.getName(), variableType);
 }
 
-void TypeChecker::statement_DestructureDeclaration(const DestructureDeclaration &node) {
+void TypeChecker::statement_DestructureDeclaration(const ast::DestructureDeclaration &node) {
     const auto& value = this->inferValue(node.getInitializer());
-    const auto elements = this->unpackTuple(value, static_cast<int>(node.getTargets().size()), node.getLocation());
+    const auto elements = this->unpackTuple(value, static_cast<int>(node.getTargets().size()), node.getSourceLocation());
 
     std::set<std::string> seen{};
 
     for (const auto& target : node.getTargets()) {
-        if (seen.contains(target.getName())) {
-            throw VariableAlreadyExistsException(target.getName(), target.getLocation());
+        if (seen.contains(target->getName())) {
+            throw diagnostics::VariableAlreadyExistsException(target->getName(), target->getLocation());
         }
-        seen.insert(target.getName());
+        seen.insert(target->getName());
     }
 
     for (std::size_t i = 0; i < node.getTargets().size(); ++i) {
@@ -233,16 +248,17 @@ void TypeChecker::statement_DestructureDeclaration(const DestructureDeclaration 
         const auto& element = elements.at(i);
         const auto& variableType = widen(element, node.isMutable());
 
-        this->iDefine(target.getName(), variableType, node.isMutable(), "variable", target.getLocation());
-        this->iExport(node.exported(), target.getName(), variableType);
+        this->iDefine(target->getName(), variableType, node.isMutable(), "variable", target->getLocation());
+        this->iExport(node.exported(), target->getName(), variableType);
     }
 }
 
-void TypeChecker::iDefine(const std::string &name, const std::shared_ptr<const FalxType> &type, const bool _mutable, const std::string &kind, const SourceLocation &location) const {
+void TypeChecker::iDefine(const std::string &name, const std::shared_ptr<const FalxType> &type, const bool _mutable, const std::string &kind, const ast::SourceLocation &location) const {
     try {
         static_cast<void>(this->m_environment->define(name, type, _mutable, kind));
-    } catch (FalxException& error) {
-        throw error.withLocation(location);
+    } catch (diagnostics::FalxException& error) {
+        error.withLocation(location);
+        throw;
     }
 }
 
@@ -252,11 +268,11 @@ void TypeChecker::iExport(const bool exported, const std::string &name, const st
     }
 }
 
-void TypeChecker::statement_IfStatement(const IfStatement &node) {
+void TypeChecker::statement_IfStatement(const ast::IfStatement &node) {
     static_cast<void>(this->inferValue(node.getCondition()));
     const auto& [whenTrue, whenFalse] = this->factsFor(node.getCondition());
 
-    const auto& branches = node.getElseBody()? std::vector{node.getElseBody()} : std::vector<std::shared_ptr<Statement>>{};
+    const auto& branches = node.getElseBody()? std::vector{node.getElseBody()} : std::vector<std::shared_ptr<ast::Statement>>{};
     std::set<std::string> interesting;
 
     for (const auto &name: whenTrue | std::views::keys) {
@@ -336,7 +352,7 @@ void TypeChecker::iForgetAssigned(TypeEnvironment &scope, const std::set<std::st
     }
 }
 
-void TypeChecker::statement_WhileStatement(const WhileStatement &node) {
+void TypeChecker::statement_WhileStatement(const ast::WhileStatement &node) {
     const auto assigned = assignedNames(node.getBody());
 
     Facts whenFalse;
@@ -363,10 +379,10 @@ void TypeChecker::statement_WhileStatement(const WhileStatement &node) {
     }
 }
 
-void TypeChecker::iRequireCondition(const std::shared_ptr<const FalxType> &type, const std::shared_ptr<Expression> &condition, const SourceLocation &location) {
+void TypeChecker::iRequireCondition(const std::shared_ptr<const FalxType> &type, const std::shared_ptr<ast::Expression> &condition, const ast::SourceLocation &location) {
     if (const auto* un = dynamic_cast<const UnionType*>(type.get())) {
         if (std::ranges::any_of(un->getMembers(), [](const auto& m) { return *m == *NULL_LITERAL; })) {
-            throw NullableValueException(
+            throw diagnostics::NullableValueException(
                 describe(condition) + " may be null ('" + type->toString() + "'), so it cannot be used as a condition",
                 location
             );
@@ -375,16 +391,16 @@ void TypeChecker::iRequireCondition(const std::shared_ptr<const FalxType> &type,
 
     for (const auto& member : membersOf(type)) {
         if (*member != *ANY && *member != *BOOLEAN_LITERAL && *member != *STRING_LITERAL) {
-            throw CannotConvertToTypeException(member->toString(), "bool", location);
+            throw diagnostics::CannotConvertToTypeException(member->toString(), "bool", location);
         }
     }
 }
 
-void TypeChecker::statement_ForeachStatement(const ForeachStatement &node) {
+void TypeChecker::statement_ForeachStatement(const ast::ForeachStatement &node) {
     const auto& iterable = this->inferValue(node.getIterable());
 
     if (*iterable != *NULL_LITERAL && isNullable(iterable)) {
-        throw NullableValueException(
+        throw diagnostics::NullableValueException(
             describe(node.getIterable()) + " may be null ('" + iterable->toString() + "'), so it cannot be iterated",
             node.getSourceLocation()
         );
@@ -407,7 +423,7 @@ void TypeChecker::statement_ForeachStatement(const ForeachStatement &node) {
     this->iForgetAssigned(*this->m_environment, assigned);
 }
 
-std::shared_ptr<const FalxType> TypeChecker::iElementType(const std::shared_ptr<const FalxType> &iterable, const ForeachStatement &node) {
+std::shared_ptr<const FalxType> TypeChecker::iElementType(const std::shared_ptr<const FalxType> &iterable, const ast::ForeachStatement &node) {
     if (*iterable == *ANY) {
         return ANY;
     }
@@ -428,22 +444,22 @@ std::shared_ptr<const FalxType> TypeChecker::iElementType(const std::shared_ptr<
         return makeUnion(tuple->getElementTypes());
     }
 
-    throw ObjectNotIterableException(iterable->toString(), node.getSourceLocation());
+    throw diagnostics::ObjectNotIterableException(iterable->toString(), node.getSourceLocation());
 }
 
-void TypeChecker::statement_FunctionDeclaration(const FunctionDeclaration &node) {
+void TypeChecker::statement_FunctionDeclaration(const ast::FunctionDeclaration &node) {
     const std::shared_ptr<const FalxType> function = std::make_shared<FunctionType>(this->iCheckFunction(node, true));
     this->iExport(node.isExported(), node.getName(), function);
 }
 
-void TypeChecker::statement_ReturnStatement(const ReturnStatement &node) {
+void TypeChecker::statement_ReturnStatement(const ast::ReturnStatement &node) {
     auto& context = this->m_functions.back();
     auto declared = context.declaredReturn;
 
     if (!node.getValue()) {
         context.hasBareReturn = true;
         if (declared && *declared.value() != *VOID && !acceptsNull(*declared)) {
-            throw TypeMismatchException(
+            throw diagnostics::TypeMismatchException(
                 "Function '" + context.name + "' must return a value of type '" + declared.value()->toString() + "'",
                 node.getSourceLocation()
             );
@@ -454,7 +470,7 @@ void TypeChecker::statement_ReturnStatement(const ReturnStatement &node) {
     auto value = this->inferValue(node.getValue(), declared);
 
     if (declared && *declared.value() == *VOID) {
-        throw TypeMismatchException(
+        throw diagnostics::TypeMismatchException(
             "Function '" + context.name + "' is declared 'void' but returns a value",
             node.getSourceLocation()
         );
@@ -468,14 +484,14 @@ void TypeChecker::statement_ReturnStatement(const ReturnStatement &node) {
 }
 
 
-FunctionType TypeChecker::iCheckFunction(const FunctionDeclaration& node, const bool define) {
+FunctionType TypeChecker::iCheckFunction(const ast::FunctionDeclaration& node, const bool define) {
     std::vector<std::string> names;
 
     for (const auto& parameter : node.getParameters()) {
         const auto& name = parameter.getName();
 
         if (std::ranges::find(names, name) != names.end()) {
-            throw DuplicateParameterException(name, node.getSourceLocation());
+            throw diagnostics::DuplicateParameterException(name, node.getSourceLocation());
         }
 
         names.push_back(name);
@@ -561,7 +577,7 @@ FunctionType TypeChecker::iCheckFunction(const FunctionDeclaration& node, const 
             && !acceptsNull(*declaredReturn)
             && fallsThrough
         ) {
-            throw MissingReturnException(node.getName(), declaredReturn.value()->toString(), node.getSourceLocation());
+            throw diagnostics::MissingReturnException(node.getName(), declaredReturn.value()->toString(), node.getSourceLocation());
         }
 
         returnType = declaredReturn.value();
@@ -594,7 +610,7 @@ FunctionType TypeChecker::iCheckFunction(const FunctionDeclaration& node, const 
     return *function;
 }
 
-std::shared_ptr<const FalxType> TypeChecker::iParameterType(const ParameterDefinition &parameter) {
+std::shared_ptr<const FalxType> TypeChecker::iParameterType(const ast::ParameterDefinition &parameter) {
     auto declared = parameter.getTypeAnnotation() ? this->resolveType(parameter.getTypeAnnotation()) : nullptr;
 
     if (!parameter.getDefaultValue()) {
@@ -611,15 +627,16 @@ std::shared_ptr<const FalxType> TypeChecker::iParameterType(const ParameterDefin
     return declared;
 }
 
-void TypeChecker::iDefineIn(const std::shared_ptr<TypeEnvironment> &scope, const std::string &name, const std::shared_ptr<const FalxType>& type, const std::string &kind, const SourceLocation &location) {
+void TypeChecker::iDefineIn(const std::shared_ptr<TypeEnvironment> &scope, const std::string &name, const std::shared_ptr<const FalxType>& type, const std::string &kind, const ast::SourceLocation &location) {
     try {
         static_cast<void>(scope->define(name, type, false, kind));
-    } catch (FalxException& error) {
-        throw error.withLocation(location);
+    } catch (diagnostics::FalxException& error) {
+        error.withLocation(location);
+        throw;
     }
 }
 
-void TypeChecker::iDeclareStructMembers(const StructDeclaration &node, StructInfo &info) {
+void TypeChecker::iDeclareStructMembers(const ast::StructDeclaration &node, StructInfo &info) {
     for (const auto& definition : node.getFields()) {
         auto declared = definition.getTypeAnnotation() ? this ->resolveType(definition.getTypeAnnotation()) : ANY;
         info.setField(definition.getName(), FieldInfo{declared, definition.getDefaultValue() != nullptr});
@@ -647,7 +664,7 @@ void TypeChecker::iDeclareStructMembers(const StructDeclaration &node, StructInf
     }
 }
 
-void TypeChecker::statement_StructDeclaration(const StructDeclaration &node) {
+void TypeChecker::statement_StructDeclaration(const ast::StructDeclaration &node) {
     std::shared_ptr<StructType> structType;
 
     const auto it = this->m_preparedStructs.find(&node);
@@ -700,7 +717,7 @@ void TypeChecker::statement_StructDeclaration(const StructDeclaration &node) {
     }
 }
 
-std::shared_ptr<const FalxType> TypeChecker::iFieldType(const FieldDefinition &field) {
+std::shared_ptr<const FalxType> TypeChecker::iFieldType(const ast::FieldDefinition &field) {
     auto declared = field.getTypeAnnotation()? this->resolveType(field.getTypeAnnotation()) : nullptr;
 
     if (!field.getDefaultValue()) {
@@ -717,7 +734,7 @@ std::shared_ptr<const FalxType> TypeChecker::iFieldType(const FieldDefinition &f
     return declared;
 }
 
-FunctionType TypeChecker::iConstructorType(const StructDeclaration &node, const StructType &_struct) {
+FunctionType TypeChecker::iConstructorType(const ast::StructDeclaration &node, const StructType &_struct) {
     const auto& fields = _struct.getInfo().getFields();
 
     std::size_t required = 0;
@@ -725,7 +742,12 @@ FunctionType TypeChecker::iConstructorType(const StructDeclaration &node, const 
     std::vector<std::shared_ptr<const FalxType>> types;
     std::vector<std::string> names;
 
-    for (const auto& [name, fieldInfo] : fields) {
+    // Arguments are positional, so follow the order the fields were declared in (the info map is sorted by name).
+    for (const auto& definition : node.getFields()) {
+        const auto& name = definition.getName();
+        const auto found = fields.find(name);
+        if (found == fields.end()) { continue; }
+        const auto& fieldInfo = found->second;
         if (!fieldInfo.isDefault() && !acceptsNull(fieldInfo.getType())) {
             required = index + 1;
         }
@@ -742,7 +764,7 @@ FunctionType TypeChecker::iConstructorType(const StructDeclaration &node, const 
     };
 }
 
-std::shared_ptr<const FalxType> TypeChecker::loadModule(const std::string &name, const SourceLocation &location) {
+std::shared_ptr<const FalxType> TypeChecker::loadModule(const std::string &name, const ast::SourceLocation &location) {
     std::vector<std::string> parts;
     std::size_t start = 0;
     while (true) {
@@ -770,40 +792,51 @@ std::shared_ptr<const FalxType> TypeChecker::loadModule(const std::string &name,
     if (parts[0] == "_internal") {
         const auto module = internalModule(subPath);
         if (!module.has_value()) {
-            throw ModuleNotFoundException(name, "internal module directory").withLocation(location);
+            throw diagnostics::located(diagnostics::ModuleNotFoundException(name, "internal module directory"), location);
         }
         return std::make_shared<ModuleType>(*module);
     }
 
     if (parts[0] == "std") {
-        const auto path = std::filesystem::weakly_canonical(this->m_stdlibDir / (subPath + ".flx"));
-        const auto rel = path.lexically_relative(this->m_stdlibDir);
-        const bool isInside = !rel.empty() && rel.native().rfind(L"..", 0) != 0;
-        if (!isInside || !std::filesystem::is_regular_file(path)) {
-            throw ModuleNotFoundException(name, path.string()).withLocation(location);
+        // Standard modules are embedded in the executable; they get a pseudo path for caching and cycle checks.
+        const auto source = modules::stdSource(subPath);
+        const std::filesystem::path path = std::filesystem::path("<std>") / (subPath + ".flx");
+        if (!source) {
+            throw diagnostics::located(diagnostics::ModuleNotFoundException(name, path.string()), location);
         }
-        return std::make_shared<ModuleType>(this->iLoadFile(name, path, location));
+        return std::make_shared<ModuleType>(this->iLoadSource(name, path, std::string(*source), location));
     }
 
-    throw ModuleNotFoundException(name, parts[0]).withLocation(location);
+    throw diagnostics::located(diagnostics::ModuleNotFoundException(name, parts[0]), location);
 }
 
 std::filesystem::path TypeChecker::iResolveUserModule(const std::string &name) const {
     const auto base = this->m_currentFile ? this->m_currentFile->parent_path() : *this->m_projectDir;
     const auto path = std::filesystem::weakly_canonical(base / (name + ".flx"));
     const auto rel = path.lexically_relative(*this->m_projectDir);
-    const bool isInside = !rel.empty() && rel.native().rfind(L"..", 0) != 0;
+    const bool isInside = !rel.empty() && rel.generic_string().rfind("..", 0) != 0;
 
     if (!isInside || !std::filesystem::is_regular_file(path)) {
-        throw ModuleNotFoundException(name, path.string());
+        throw diagnostics::ModuleNotFoundException(name, path.string());
     }
 
     return path;
 }
 
-ModuleType TypeChecker::iLoadFile(const std::string &name, const std::filesystem::path &path, const SourceLocation &location) {
+ModuleType TypeChecker::iLoadFile(const std::string &name, const std::filesystem::path &path, const ast::SourceLocation &location) {
+    // Look in the cache first so a cached module is not read again.
+    if (std::ranges::find(this->m_cache->loading, path) == this->m_cache->loading.end() && this->m_cache->modules.contains(path)) {
+        return this->m_cache->modules.at(path);
+    }
+    std::ifstream file(path, std::ios::binary);
+    std::ostringstream buffer;
+    buffer << file.rdbuf();
+    return this->iLoadSource(name, path, buffer.str(), location);
+}
+
+ModuleType TypeChecker::iLoadSource(const std::string &name, const std::filesystem::path &path, const std::string &source, const ast::SourceLocation &location) {
     if (std::ranges::find(this->m_cache->loading, path) != this->m_cache->loading.end()) {
-        throw CircularModuleDependencyException(path, this->m_cache->loading).withLocation(location);
+        throw diagnostics::located(diagnostics::CircularModuleDependencyException(path, this->m_cache->loading), location);
     }
 
     if (const auto it = this->m_cache->modules.find(path); it != this->m_cache->modules.end()) {
@@ -813,12 +846,8 @@ ModuleType TypeChecker::iLoadFile(const std::string &name, const std::filesystem
     this->m_cache->loading.push_back(path);
     TypeChecker checker(this->m_projectDir, path, this->m_cache, true);
     try {
-        std::ifstream file(path);
-        std::ostringstream buffer;
-        buffer << file.rdbuf();
-
-        const auto tokens = Lexer(buffer.str(), path.filename().string()).lex();
-        const auto statements = Parser(tokens).parse();
+        const auto tokens = lexer::Lexer(source, path.filename().string()).lex();
+        const auto statements = parser::Parser(tokens).parse();
         checker.check(statements);
         this->m_cache->loading.pop_back();
     } catch (...) {
@@ -831,3 +860,5 @@ ModuleType TypeChecker::iLoadFile(const std::string &name, const std::filesystem
     this->m_cache->modules.insert_or_assign(path, module);
     return module;
 }
+
+} // namespace falx::types

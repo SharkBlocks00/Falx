@@ -1,46 +1,38 @@
-//
-// Created by SharkBlocks00 on 11/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "FalxRuntimeException.h"
 
+
+namespace falx::diagnostics {
+
+/// "a -> b -> c" built from module file names (without extension).
+inline std::string dependencyChain(const std::filesystem::path& path, const std::vector<std::filesystem::path>& modules) {
+    std::string chain;
+    for (const auto& module : modules) { chain += module.stem().string() + " -> "; }
+    return chain + path.stem().string();
+}
+
 class CircularModuleDependencyException : public FalxRuntimeException {
 public:
-    explicit CircularModuleDependencyException(const std::filesystem::path& path, const std::vector<std::filesystem::path>& modules)
-        : FalxRuntimeException("Circular module dependency detected: " + buildDependencyChain(path, modules)) {}
-
-private:
-    static std::string buildDependencyChain(const std::filesystem::path& path, const std::vector<std::filesystem::path>& modules) {
-        std::string dependencyChain;
-
-        for (const auto& module : modules) {
-            if (!dependencyChain.empty()) {
-                dependencyChain += " -> ";
-            }
-
-            dependencyChain += module.stem().string();
-        }
-
-        if (!dependencyChain.empty()) {
-            dependencyChain += " -> ";
-        }
-
-        dependencyChain += path.stem().string();
-        return dependencyChain;
-    }
+    CircularModuleDependencyException(const std::filesystem::path& path, const std::vector<std::filesystem::path>& modules, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(dependencyChain(path, modules), location) {}
 };
 
 class ExportMutableValueException : public FalxRuntimeException {
+public:
     using FalxRuntimeException::FalxRuntimeException;
 };
 
 class ModuleNotFoundException : public FalxRuntimeException {
 public:
-    explicit ModuleNotFoundException(const std::string& name, const std::string& path)
-        : FalxRuntimeException("Cannot find module '" + name + "' in path '" + path + "'") {}
+    ModuleNotFoundException(const std::string& name, const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot find module '") + std::string(name) + std::string("' in path '") + std::string(path) + std::string("'"), location) {}
 };
+
+} // namespace falx::diagnostics

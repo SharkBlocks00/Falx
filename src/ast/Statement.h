@@ -1,32 +1,40 @@
-//
-// Created by SharkBlocks00 on 10/20/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <iosfwd>
 #include <utility>
 
-#include <tuple>
-
+#include "../runtime/ExecResult.h"
+#include "../runtime/RuntimeFwd.h"
 #include "SourceLocation.h"
-#include "../runtime/environment/Environment.h"
 
-class Interpreter;
+namespace falx::ast {
 
+/// Base class for everything that is executed for its effect.
 class Statement {
+public:
+    explicit Statement(SourceLocation location) : m_location(std::move(location)) {}
+    Statement(const Statement&) = delete;
+    Statement& operator=(const Statement&) = delete;
+    virtual ~Statement() = default;
+
+    [[nodiscard]] const SourceLocation& getSourceLocation() const { return m_location; }
+
+    /// Runs the statement. The result says whether control continues normally
+    /// or leaves via `break`, `continue` or `return` (no C++ exceptions are used for these).
+    virtual runtime::ExecResult execute(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const = 0;
+
+    /// Runs a top-level statement of a module. Declarations that are marked `export`
+    /// also define their name in `exports`; everything else behaves like `execute`.
+    virtual runtime::ExecResult executeTopLevel(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment, const runtime::EnvPtr& /*exports*/) const {
+        return execute(interpreter, environment);
+    }
+
+    virtual void print(std::ostream& os) const = 0;
+
 private:
     SourceLocation m_location;
-public:
-    virtual ~Statement() = default;
-    explicit Statement(SourceLocation location) : m_location(std::move(location)) {}
-
-    [[nodiscard]] SourceLocation getSourceLocation() const { return m_location; }
-    virtual void execute(const Interpreter& interpreter, Environment& environment)=0;
-    virtual void print(std::ostream& os) const = 0;
 };
 
-inline std::ostream& operator<<(std::ostream& os, const Statement& statement) {
-    statement.print(os);
-    return os;
-}
+std::ostream& operator<<(std::ostream& os, const Statement& statement);
 
+} // namespace falx::ast

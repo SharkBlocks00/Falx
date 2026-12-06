@@ -6,6 +6,8 @@
 #pragma once
 #include "../TypeExpression.h"
 
+namespace falx::ast {
+
 class NullableTypeExpression final : public TypeExpression {
 private:
     TypeExpressionPtr m_inner;
@@ -16,3 +18,5 @@ public:
     [[nodiscard]] const TypeExpressionPtr& getInner() const;
     [[nodiscard]] std::string toString() const override;
 };
+
+} // namespace falx::ast

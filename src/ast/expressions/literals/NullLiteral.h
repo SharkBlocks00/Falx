@@ -1,24 +1,24 @@
-//
-// Created by SharkBlocks00 on 10/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../../Expression.h"
-#include "../../../runtime/objects/FalxNull.h"
 #include "../../../tokens/Token.h"
 
-class NullLiteral : public Expression {
-private:
-    Literal m_literal;
+namespace falx::ast {
+
+class NullLiteral final : public Expression {
 public:
-    explicit NullLiteral(const Token& token) : Expression(token.getLocation()), m_literal(token.getLiteral()) {}
+    explicit NullLiteral(const tokens::Token& token) : Expression(token.getLocation()) {}
 
-    [[nodiscard]] std::shared_ptr<FalxValue> evaluate(const Interpreter& interpreter, Environment& environment) const override {
-        return std::make_unique<FalxNull>(FalxNull{});
-    }
 
-    void print(std::ostream &os) const override {
-        os << "NullLiteral(null)";
-    }
+    [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
+
 };
+
+} // namespace falx::ast

@@ -1,0 +1,4 @@
+// Expects: E7000
+
+const shapes = require("_fixtures/shapes");
+let p: shapes.Point = shapes.Point(1, "two");

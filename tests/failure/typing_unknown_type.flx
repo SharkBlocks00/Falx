@@ -1,0 +1,3 @@
+// Expects: E7002
+
+let x: Strng = "a";

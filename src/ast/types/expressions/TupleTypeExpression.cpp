@@ -9,6 +9,8 @@
 #include <sstream>
 #include <utility>
 
+namespace falx::ast {
+
 TupleTypeExpression::TupleTypeExpression(const SourceLocation &location, std::vector<TypeExpressionPtr> elements)
     : TypeExpression(location), m_elements(std::move(elements)) {
     for (const auto& element : m_elements) {
@@ -36,3 +38,5 @@ std::string TupleTypeExpression::toString() const {
     result << ")";
     return result.str();
 }
+
+} // namespace falx::ast

@@ -1,33 +1,34 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
-
 #pragma once
+
+#include <iosfwd>
+#include <memory>
 #include <utility>
 
-#include <tuple>
-
+#include "../runtime/RuntimeFwd.h"
 #include "SourceLocation.h"
-#include "../runtime/environment/Environment.h"
-#include "../runtime/interpreter/Interpreter.h"
 
+namespace falx::ast {
 
+/// Base class for everything that produces a value.
 class Expression {
-private:
-    SourceLocation m_location;
 public:
+    explicit Expression(SourceLocation location) : m_location(std::move(location)) {}
+    Expression(const Expression&) = delete;
+    Expression& operator=(const Expression&) = delete;
     virtual ~Expression() = default;
 
-    explicit Expression(SourceLocation location) : m_location(std::move(location)) {}
+    [[nodiscard]] const SourceLocation& getLocation() const { return m_location; }
 
-    [[nodiscard]] SourceLocation getLocation() const { return m_location; }
-    [[nodiscard]] virtual std::shared_ptr<FalxValue> evaluate(const Interpreter& interpreter, Environment& environment) const=0;
+    /// Evaluates this expression in `environment`.
+    [[nodiscard]] virtual runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const = 0;
+
+    /// Writes source-like text for diagnostics.
     virtual void print(std::ostream& os) const = 0;
+
+private:
+    SourceLocation m_location;
 };
 
-inline std::ostream& operator<<(std::ostream& os, const Expression& expression) {
-    expression.print(os);
-    return os;
-}
+std::ostream& operator<<(std::ostream& os, const Expression& expression);
+
+} // namespace falx::ast

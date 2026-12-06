@@ -1,54 +1,29 @@
-//
-// Created by SharkBlocks00 on 10/21/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "../Expression.h"
-#include "../../runtime/objects/FalxBoolean.h"
-#include "../../runtime/objects/advanced/FalxNumber.h"
 #include "../../tokens/Token.h"
 
-inline std::variant<int, double> operator-(const std::variant<int, double>& other) {
-    if (std::holds_alternative<int>(other)) {
-        return -std::get<int>(other);
-    } return -std::get<double>(other);
-}
+namespace falx::ast {
 
-class UnaryExpression : public Expression {
-private:
-    Token m_operator;
-    std::shared_ptr<Expression> m_expression;
+class UnaryExpression final : public Expression {
 public:
-    explicit UnaryExpression(SourceLocation location, Token op, std::shared_ptr<Expression> expression)
+    UnaryExpression(SourceLocation location, tokens::Token op, std::shared_ptr<Expression> expression)
         : Expression(std::move(location)), m_operator(std::move(op)), m_expression(std::move(expression)) {}
+    [[nodiscard]] const tokens::Token& getOperator() const { return m_operator; }
+    [[nodiscard]] const std::shared_ptr<Expression>& getExpression() const { return m_expression; }
 
-    [[nodiscard]] std::shared_ptr<FalxValue> evaluate(const Interpreter &interpreter, Environment &environment) const override {
-        std::shared_ptr<FalxValue> value = this->m_expression->evaluate(interpreter, environment);
+    [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
 
-        switch (this->m_operator.getTokenKind()) {
-            case TokenKind::MINUS: return std::make_shared<FalxValue>(FalxNumber(-value->asNumber()));
-            case TokenKind::BANG: return std::make_shared<FalxValue>(FalxBoolean(!value->asBool()));
-            default: return value;
-        }
-    }
-
-    [[nodiscard]] Token getOperator() const { return m_operator; }
-    [[nodiscard]] std::shared_ptr<Expression> getExpression() const { return m_expression; }
-    [[nodiscard]] auto astChildren() const { return std::tie(m_expression); }
-
-    void print(std::ostream &os) const override {
-        os << m_operator.asString();
-
-        if (m_expression) {
-            m_expression->print(os);
-        } else {
-            os << "(null)";
-        }
-
-        os << ';';
-    }
-
+private:
+    tokens::Token m_operator;
+    std::shared_ptr<Expression> m_expression;
 };
+
+} // namespace falx::ast

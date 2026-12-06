@@ -1,11 +1,11 @@
 # Falx
 
-A small, simple tree walking scripting language implemented in Python.
+A small, simple tree walking scripting language implemented in C++23.
 
 [![CI](https://github.com/SharkBlocks00/Falx/actions/workflows/ci.yml/badge.svg)](https://github.com/SharkBlocks00/Falx/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.0-yellow.svg)](CHANGELOD.md)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org)
+[![Version](https://img.shields.io/badge/version-0.3.0-yellow.svg)](CHANGELOG.md)
+[![C++](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](https://isocpp.org)
 [![Status](https://img.shields.io/badge/status-experimental-red.svg)](#project-status)
 
 Falx is a dynamically typed, C like scripting language with structs, first class functions, and closures.
@@ -27,29 +27,37 @@ See [`tests/programs`](tests/programs) for large example scripts.
 
 ## Getting started
 
-Falx requires Python 3.11+ and has no external dependancies.
+Falx needs a C++23 compiler (GCC 13+, Clang 16+ or MSVC 2022) and CMake 3.20+. It has no external dependencies.
 
 ```bash
 git clone https://github.com/SharkBlocks00/Falx.git
 cd Falx
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
 ```
 
 Run a script:
 
 ```bash
-python -m src.Main run path/to/script.flx
+./build/falx run path/to/script.flx
+```
+
+Start the REPL (type `exit();` to leave):
+
+```bash
+./build/falx
 ```
 
 Check the version:
 
 ```bash
-python -m src.Main --version
+./build/falx --version
 ```
 
-Run the test suite:
+Run the test suite (from the repository root, or via `ctest --test-dir build`):
 
 ```bash
-python -m src.Main test
+./build/falx test
 ```
 
 ## Project status

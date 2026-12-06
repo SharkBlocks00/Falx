@@ -1,0 +1,4 @@
+// Expects: E7000
+
+func f = define(a: int) { return a; }
+f("no");

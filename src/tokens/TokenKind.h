@@ -8,6 +8,8 @@
 #include <string>
 #include <string_view>
 
+namespace falx::tokens {
+
 enum class TokenKind {
 
     // Literals
@@ -168,3 +170,5 @@ enum class TokenKind {
 
     return "UNKNOWN";
 }
+
+} // namespace falx::tokens

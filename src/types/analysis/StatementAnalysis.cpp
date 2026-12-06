@@ -33,51 +33,43 @@
 #include "../../ast/statements/FunctionDeclaration.h"
 #include "../../ast/statements/ReturnStatement.h"
 #include "../../ast/statements/StructDeclaration.h"
+#include "../../ast/statements/ThrowStatement.h"
 #include "../../ast/statements/VariableDeclaration.h"
 #include "../../ast/statements/WhileStatement.h"
 
-template<typename Base, typename T, typename... Rest>
-std::vector<ASTNode> childrenAs(const std::shared_ptr<Base>& node) {
-    if (const auto concrete = std::dynamic_pointer_cast<const T>(node)) {
-        return flattenASTChildren(*concrete);
-    }
-    if constexpr (sizeof...(Rest) > 0) {
-        return childrenAs<Base, Rest...>(node);
-    }
-    return {};
-}
+namespace falx::types {
 
-bool terminates(const std::vector<std::shared_ptr<Statement> > &statements, const bool loopJumps) {
+bool terminates(const std::vector<std::shared_ptr<ast::Statement> > &statements, const bool loopJumps) {
     return std::any_of(statements.begin(), statements.end(),
-    [&](const std::shared_ptr<Statement>& statement) {
+    [&](const std::shared_ptr<ast::Statement>& statement) {
         return iTerminates(statement, loopJumps);
     });
 }
 
-bool iTerminates(const std::shared_ptr<Statement>& statement, bool loopJumps) {
-    const auto* returns = dynamic_cast<const ReturnStatement*>(statement.get());
-    // TODO: add `throw` here:
-    if (returns) {
+bool iTerminates(const std::shared_ptr<ast::Statement>& statement, bool loopJumps) {
+    const auto* returns = dynamic_cast<const ast::ReturnStatement*>(statement.get());
+    const auto* throws = dynamic_cast<const ast::ThrowStatement*>(statement.get());
+    if (returns || throws) {
         return true;
     }
 
-    const auto* breaks = dynamic_cast<const BreakStatement*>(statement.get());
-    const auto* continues = dynamic_cast<const ContinueStatement*>(statement.get());
+    const auto* breaks = dynamic_cast<const ast::BreakStatement*>(statement.get());
+    const auto* continues = dynamic_cast<const ast::ContinueStatement*>(statement.get());
     if (breaks || continues) {
         return loopJumps;
     }
 
-    if (const auto* block = dynamic_cast<const BlockStatement*>(statement.get())) {
+    if (const auto* block = dynamic_cast<const ast::BlockStatement*>(statement.get())) {
         return terminates(block->getStatements(), loopJumps);
     }
 
-    if (const auto* ifS = dynamic_cast<const IfStatement*>(statement.get())) {
+    if (const auto* ifS = dynamic_cast<const ast::IfStatement*>(statement.get())) {
         return ifS->getElseBody() && terminates(ifS->getStatements(), loopJumps)
             && iTerminates(ifS->getElseBody(), loopJumps);
     }
 
-    if (const auto* whileS = dynamic_cast<const WhileStatement*>(statement.get())) {
-        const auto* isBool = dynamic_cast<const BooleanLiteral*>(whileS->getCondition().get());
+    if (const auto* whileS = dynamic_cast<const ast::WhileStatement*>(statement.get())) {
+        const auto* isBool = dynamic_cast<const ast::BooleanLiteral*>(whileS->getCondition().get());
 
         return isBool && isBool->getValue() && !containsBreak(whileS->getBody());
     }
@@ -85,14 +77,14 @@ bool iTerminates(const std::shared_ptr<Statement>& statement, bool loopJumps) {
     return false;
 }
 
-bool containsBreak(const std::vector<std::shared_ptr<Statement>>& statements) {
+bool containsBreak(const std::vector<std::shared_ptr<ast::Statement>>& statements) {
     for (const auto& statement : statements) {
-        for (auto nodes = walk(std::variant<std::shared_ptr<Statement>, std::shared_ptr<Expression>>{statement}); const auto& node : nodes) {
+        for (auto nodes = walk(std::variant<std::shared_ptr<ast::Statement>, std::shared_ptr<ast::Expression>>{statement}); const auto& node : nodes) {
             const bool isBreak = std::visit([]<typename T0>(const T0& ptr) {
                 using T = std::decay_t<T0>::element_type;
 
-                if constexpr (std::is_base_of_v<Statement, T>) {
-                    return std::dynamic_pointer_cast<BreakStatement>(ptr) != nullptr;
+                if constexpr (std::is_base_of_v<ast::Statement, T>) {
+                    return std::dynamic_pointer_cast<ast::BreakStatement>(ptr) != nullptr;
                 }
 
                 return false;
@@ -106,30 +98,66 @@ bool containsBreak(const std::vector<std::shared_ptr<Statement>>& statements) {
     return false;
 }
 
-std::vector<ASTNode> children(const ASTNode& node) {
-    return std::visit([]<typename T0>(const T0& pointer) {
-        using T = typename std::decay_t<T0>::element_type;
-        if (!pointer) return std::vector<ASTNode>{};
+namespace {
 
-        if constexpr (std::is_base_of_v<Expression, T>) {
-            return childrenAs<Expression,
-                AssignmentExpression, BinaryExpression, DestructureAssignment,
-                FunctionCallExpression, GetExpression, IndexExpression,
-                IndexSetExpression, LogicalExpression, NullCoalesceExpression,
-                OptionalChainExpression, SetExpression, UnaryExpression,
-                ArrayLiteral, MapLiteral, TupleLiteral>(pointer);
-        } else {
-            return childrenAs<Statement,
-                BlockStatement, DestructureDeclaration, ExpressionStatement,
-                ForeachStatement, FunctionDeclaration, IfStatement,
-                ReturnStatement, StructDeclaration, VariableDeclaration,
-                WhileStatement>(pointer);
-        }
-    }, node);
+/// Collects the direct sub-nodes of one node. Each AST class lists the fields that hold expressions or statements.
+class ChildCollector {
+public:
+    std::vector<ast::ASTNode> result;
+
+    void add(const std::shared_ptr<ast::Expression>& expression) { if (expression) { result.emplace_back(expression); } }
+    void add(const std::shared_ptr<ast::Statement>& statement) { if (statement) { result.emplace_back(statement); } }
+
+    template<typename T>
+    void addAll(const std::vector<std::shared_ptr<T>>& nodes) { for (const auto& node : nodes) { add(node); } }
+
+    // Parameter and field definitions only hold a default value.
+    template<typename T>
+    void addDefaults(const std::vector<T>& definitions) { for (const auto& definition : definitions) { add(definition.getDefaultValue()); } }
+
+    void collect(const ast::Expression& e) {
+        if (const auto* n = dynamic_cast<const ast::AssignmentExpression*>(&e)) { add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::BinaryExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
+        else if (const auto* n = dynamic_cast<const ast::LogicalExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
+        else if (const auto* n = dynamic_cast<const ast::NullCoalesceExpression*>(&e)) { add(n->getLeft()); add(n->getRight()); }
+        else if (const auto* n = dynamic_cast<const ast::DestructureAssignment*>(&e)) { addAll(n->getTargets()); add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::FunctionCallExpression*>(&e)) { add(n->getCallee()); addAll(n->getArguments()); }
+        else if (const auto* n = dynamic_cast<const ast::GetExpression*>(&e)) { add(n->getObject()); }
+        else if (const auto* n = dynamic_cast<const ast::IndexExpression*>(&e)) { add(n->getObject()); add(n->getIndex()); }
+        else if (const auto* n = dynamic_cast<const ast::IndexSetExpression*>(&e)) { add(n->getObject()); add(n->getIndex()); add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::OptionalChainExpression*>(&e)) { add(n->getChain()); }
+        else if (const auto* n = dynamic_cast<const ast::SetExpression*>(&e)) { add(n->getObject()); add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::UnaryExpression*>(&e)) { add(n->getExpression()); }
+        else if (const auto* n = dynamic_cast<const ast::ArrayLiteral*>(&e)) { addAll(n->getElements()); }
+        else if (const auto* n = dynamic_cast<const ast::TupleLiteral*>(&e)) { addAll(n->getElements()); }
+        else if (const auto* n = dynamic_cast<const ast::MapLiteral*>(&e)) { for (const auto& entry : n->getValues()) { add(entry.second); } }
+    }
+
+    void collect(const ast::Statement& s) {
+        if (const auto* n = dynamic_cast<const ast::BlockStatement*>(&s)) { addAll(n->getStatements()); }
+        else if (const auto* n = dynamic_cast<const ast::DestructureDeclaration*>(&s)) { add(n->getInitializer()); }
+        else if (const auto* n = dynamic_cast<const ast::ExpressionStatement*>(&s)) { add(n->getExpression()); }
+        else if (const auto* n = dynamic_cast<const ast::ForeachStatement*>(&s)) { add(n->getIterable()); addAll(n->getBody()); }
+        else if (const auto* n = dynamic_cast<const ast::FunctionDeclaration*>(&s)) { addDefaults(n->getParameters()); addAll(n->getBody()); }
+        else if (const auto* n = dynamic_cast<const ast::IfStatement*>(&s)) { add(n->getCondition()); addAll(n->getBody()); add(n->getElseBody()); }
+        else if (const auto* n = dynamic_cast<const ast::ReturnStatement*>(&s)) { add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::ThrowStatement*>(&s)) { add(n->getValue()); }
+        else if (const auto* n = dynamic_cast<const ast::StructDeclaration*>(&s)) { addDefaults(n->getFields()); addAll(n->getMethods()); }
+        else if (const auto* n = dynamic_cast<const ast::VariableDeclaration*>(&s)) { add(n->getInitializer()); }
+        else if (const auto* n = dynamic_cast<const ast::WhileStatement*>(&s)) { add(n->getCondition()); addAll(n->getBody()); }
+    }
+};
+
+} // namespace
+
+std::vector<ast::ASTNode> children(const ast::ASTNode& node) {
+    ChildCollector collector;
+    std::visit([&](const auto& pointer) { if (pointer) { collector.collect(*pointer); } }, node);
+    return std::move(collector.result);
 }
 
-std::vector<ASTNode> walk(const ASTNode& node) {
-    std::vector<ASTNode> result;
+std::vector<ast::ASTNode> walk(const ast::ASTNode& node) {
+    std::vector<ast::ASTNode> result;
     if (std::visit([](const auto& pointer) { return static_cast<bool>(pointer); }, node)) {
         result.push_back(node);
     }
@@ -141,18 +169,18 @@ std::vector<ASTNode> walk(const ASTNode& node) {
     return result;
 }
 
-std::set<std::string> assignedNames(const std::vector<std::shared_ptr<Statement> > &statements) {
+std::set<std::string> assignedNames(const std::vector<std::shared_ptr<ast::Statement> > &statements) {
     std::set<std::string> names;
 
     for (const auto& statement : statements) {
         for (const auto& node : walk(statement)) {
             std::visit([&](const auto& ptr) {
-                if (const auto* assign = dynamic_cast<const AssignmentExpression*>(ptr.get())) {
+                if (const auto* assign = dynamic_cast<const ast::AssignmentExpression*>(ptr.get())) {
                     names.insert(assign->getName());
                 }
-                else if (const auto* destructure = dynamic_cast<const DestructureAssignment*>(ptr.get())) {
+                else if (const auto* destructure = dynamic_cast<const ast::DestructureAssignment*>(ptr.get())) {
                     for (const auto& target : destructure->getTargets()) {
-                        names.insert(target.getName());
+                        names.insert(target->getName());
                     }
                 }
             }, node);
@@ -162,23 +190,25 @@ std::set<std::string> assignedNames(const std::vector<std::shared_ptr<Statement>
     return names;
 }
 
-std::set<std::string> declaredNames(const std::vector<std::shared_ptr<Statement> > &statements) {
+std::set<std::string> declaredNames(const std::vector<std::shared_ptr<ast::Statement> > &statements) {
     std::set<std::string> names;
 
     for (const auto& statement : statements) {
-        const auto* isVar = dynamic_cast<const VariableDeclaration*>(statement.get());
-        const auto* isFun = dynamic_cast<const FunctionDeclaration*>(statement.get());
-        const auto* isStr = dynamic_cast<const StructDeclaration*>(statement.get());
+        const auto* isVar = dynamic_cast<const ast::VariableDeclaration*>(statement.get());
+        const auto* isFun = dynamic_cast<const ast::FunctionDeclaration*>(statement.get());
+        const auto* isStr = dynamic_cast<const ast::StructDeclaration*>(statement.get());
 
         if (isVar || isFun || isStr) {
             names.insert(isVar? isVar->getName() : isFun? isFun->getName() : isStr->getName());
         }
-        else if (const auto* destructure = dynamic_cast<const DestructureDeclaration*>(statement.get())) {
+        else if (const auto* destructure = dynamic_cast<const ast::DestructureDeclaration*>(statement.get())) {
             for (const auto& target : destructure->getTargets()) {
-                names.insert(target.getName());
+                names.insert(target->getName());
             }
         }
     }
 
     return names;
 }
+
+} // namespace falx::types

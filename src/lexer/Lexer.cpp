@@ -1,291 +1,229 @@
-//
-// Created by SharkBlocks00 on 10/17/2026.
-// Copyright (c) Sharx All rights reserved.
-
-//
-
+#include <string_view>
 #include "Lexer.h"
 
-std::map<std::string, TokenKind> Lexer::_initKeywords() {
-    std::map<std::string, TokenKind> keywords = {
-        { "let", TokenKind::LET},
-        {"const", TokenKind::CONST},
-        {"if", TokenKind::IF},
-        {"else", TokenKind::ELSE},
-        {"elseif", TokenKind::ELSEIF},
-        {"while", TokenKind::WHILE},
-        {"foreach", TokenKind::FOREACH},
-        {"return", TokenKind::RETURN},
-        {"break", TokenKind::BREAK},
-        {"continue", TokenKind::CONTINUE},
-        {"define", TokenKind::DEFINE},
-        {"func", TokenKind::FUNC},
-        {"struct", TokenKind::STRUCT},
-        {"null", TokenKind::NULL_LITERAL},
-        {"throw", TokenKind::THROW},
-        {"export", TokenKind::EXPORT}
-    };
+#include <cctype>
 
-    return keywords;
+#include "../diagnostics/exceptions/LexerExceptions.h"
+
+namespace falx::lexer {
+
+using tokens::TokenKind;
+
+namespace {
+
+bool isAsciiDigit(const char c) { return c >= '0' && c <= '9'; }
+bool isAsciiLetter(const char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+bool isNonAscii(const char c) { return static_cast<unsigned char>(c) >= 0x80; }
+
+/// Decodes the UTF-8 code point at the start of `text` (invalid input gives U+FFFD).
+char32_t decodeCodePoint(const std::string_view text) {
+    if (text.empty()) { return 0; }
+    const auto b0 = static_cast<unsigned char>(text[0]);
+    std::size_t length = 1;
+    char32_t cp = b0;
+    if (b0 >= 0xF0) { length = 4; cp = b0 & 0x07; }
+    else if (b0 >= 0xE0) { length = 3; cp = b0 & 0x0F; }
+    else if (b0 >= 0xC0) { length = 2; cp = b0 & 0x1F; }
+    else if (b0 >= 0x80) { return 0xFFFD; }
+    if (text.size() < length) { return 0xFFFD; }
+    for (std::size_t i = 1; i < length; ++i) { cp = (cp << 6) | (static_cast<unsigned char>(text[i]) & 0x3F); }
+    return cp;
 }
 
-Lexer::Lexer(std::string source, std::string filename)
-    : m_source(std::move(source)), KEYWORDS(_initKeywords()), m_filename(std::move(filename)) {}
-
-std::vector<Token> Lexer::lex() {
-    while (!this->_isAtEnd()) {
-        this->m_start = this->m_current;
-        this->_scanToken();
-    }
-
-    this->m_tokens.emplace_back(TokenKind::END_OF_FILE, "", std::monostate(),
-        SourceLocation(this->m_filename, this->m_line, this->m_column)
-    );
-    return this->m_tokens;
-}
-
-void Lexer::_scanToken() {
-    this->m_startColumn = this->m_column;
-
-    switch (const char c = this->_advance()) {
-        case ' ':
-        case '\r':
-        case '\t':
-            break;
-        case '\n': {
-            this->m_line++;
-            this->m_column = 1;
-            break;
-        }
-        case '(': this->_addToken(TokenKind::LEFT_PAREN); break;
-        case ')': this->_addToken(TokenKind::RIGHT_PAREN); break;
-        case '[': this->_addToken(TokenKind::LEFT_BRACKET); break;
-        case ']': this->_addToken(TokenKind::RIGHT_BRACKET); break;
-        case '{': this->_addToken(TokenKind::LEFT_BRACE); break;
-        case '}': this->_addToken(TokenKind::RIGHT_BRACE); break;
-        case ',': this->_addToken(TokenKind::COMMA); break;
-        case '.': this->_addToken(TokenKind::DOT); break;
-        case ':': this->_addToken(TokenKind::COLON); break;
-        case ';': this->_addToken(TokenKind::SEMICOLON); break;
-        case '%': {
-            if (this->_match('=')) {
-                this->_addToken(TokenKind::PERCENT_EQUAL);
-            } else {
-                this->_addToken(TokenKind::PERCENT);
-            }
-            break;
-        }
-        case '!': {
-            if (this->_match('=')) {
-                this->_addToken(TokenKind::BANG_EQUAL);
-            } else {
-                this->_addToken(TokenKind::BANG);
-            }
-            break;
-        }
-        case '+': {
-            if (this->_match('=')) {
-                this->_addToken(TokenKind::PLUS_EQUAL);
-            } else if (this->_match('+')) {
-                this->_addToken(TokenKind::PLUS_PLUS);
-            } else {
-                this->_addToken(TokenKind::PLUS);
-            }
-            break;
-        }
-        case '-': {
-            if (this->_match('=')) {
-                this->_addToken(TokenKind::MINUS_EQUAL);
-            } else if (this->_match('-')) {
-                this->_addToken(TokenKind::MINUS_MINUS);
-            } else if (this->_match('>')) {
-                this->_addToken(TokenKind::ARROW);
-            } else {
-                this->_addToken(TokenKind::MINUS);
-            }
-            break;
-        }
-        case '*': {
-            if (this->_match('=')) {
-                this->_addToken(TokenKind::STAR_EQUAL);
-            } else if (this->_match('*')) {
-                this->_addToken(TokenKind::STAR_STAR);
-            } else {
-                this->_addToken(TokenKind::STAR);
-            }
-            break;
-        }
-        case '/': {
-            if (this->_match('/')) {
-                // comments
-                while (this->_peek() != '\n' && !this->_isAtEnd()) {
-                    static_cast<void>(this->_advance());
-                };
-            } else if (this->_match('=')) {
-                this->_addToken(TokenKind::SLASH_EQUAL);
-            } else {
-                this->_addToken(TokenKind::SLASH);
-            }
-            break;
-        }
-        case '=': this->_addToken(this->_match('=')? TokenKind::EQUAL_EQUAL : TokenKind::EQUAL); break;
-        case '"': this->_string(); break;
-        case '>': this->_addToken(this->_match('=')? TokenKind::GREATER_EQUAL : TokenKind::GREATER); break;
-        case '<': this->_addToken(this->_match('=')? TokenKind::LESS_EQUAL : TokenKind::LESS); break;
-        case '|': this->_addToken(this->_match('|')? TokenKind::OR : TokenKind::PIPE); break;
-        case '&': this->_addToken(this->_match('&')? TokenKind::OR : throw std::exception()); break;
-        case '?': {
-            if (this->_match('?')) {
-                this->_addToken(TokenKind::QUESTION_QUESTION);
-            } else if (this->_match('.')) {
-                this->_addToken(TokenKind::QUESTION_DOT);
-            } else {
-                this->_addToken(TokenKind::QUESTION);
-            }
-        }
-        default: {
-            if (std::isdigit(c) && isascii(c)) {
-                this->_number();
-            }
-            else if (std::isalpha(c)) {
-                this->_identifier();
-            } else {
-                throw std::exception();
-            }
-        }
-    }
-}
-
-void Lexer::_string() {
-    std::string value;
-    this->m_startColumn = this->m_column;
-
-    if (this->_isAtEnd()) {
-        throw std::exception();
-    }
-
-    while (!this->_isAtEnd()) {
-        const char c{this->_peek()};
-
-        if (c == '"') {
-            static_cast<void>(this->_advance());
-            this->_addToken(TokenKind::STRING, value);
-        }
-        if (c == '\n') {
-            this->m_line++;
-            this->m_column = 1;
-            value += this->_advance();
-            continue;
-        }
-        if (c == '\\') {
-            static_cast<void>(this->_advance());
-
-            switch (this->_advance()) {
-                case 'n': value += '\n'; break;
-                case 't': value += '\t'; break;
-                case 'r': value += '\r'; break;
-                case 'f': value += '\f'; break;
-                case 'b': value += '\b'; break;
-                case '"': value += '"'; break;
-                case '\\': value += '\\'; break;
-                default: throw std::exception();
-            }
-        } else {
-            value += this->_advance();
-        }
-        if (this->_isAtEnd()) {
-            throw std::exception();
-        }
-    }
-}
-
-void Lexer::_number() {
-    const std::size_t start{this->m_start};
-
-    while (!this->_isAtEnd() && std::isdigit(this->_peek()) && isascii(this->_peek())) {
-        static_cast<void>(this->_advance());
-    }
-
-    if (this->_peek() == '.' && std::isdigit(this->_peekNext()) && isascii(this->_peekNext())) {
-        static_cast<void>(this->_advance());
-        while (!this->_isAtEnd() && std::isdigit(this->_peek()) && isascii(this->_peek())) {
-            static_cast<void>(this->_advance());
-        }
-    }
-
-    const std::string text{this->m_source.substr(start, this->m_current-start)};
-    this->_addToken(TokenKind::NUMBER, std::stod(text));
-}
-
-void Lexer::_identifier() {
-    const size_t start{this->m_start};
-
-    while (!this->_isAtEnd() && (std::isalnum(this->_peek()) || this->_peek() == '_')) {
-        static_cast<void>(this->_advance());
-    }
-
-    const std::string value{this->m_source.substr(start, this->m_current - start)};
-
-    if (value == "true" || value == "false") {
-        this->_addToken(TokenKind::BOOLEAN, value== "true");
-        return;
-    }
-
-    const auto it{this->KEYWORDS.find(value)};
-
-    const TokenKind kind = (it != KEYWORDS.end()) ? it->second : TokenKind::IDENTIFIER;
-    this->_addToken(kind, value);
-}
-
-[[nodiscard]] bool Lexer::_match(const char c) {
-    if (this->_isAtEnd()) {
-        return false;
-    }
-    if (this->_peek() != c) {
-        return false;
-    }
-
-    static_cast<void>(this->_advance());
+/// An approximation of Python's str.isalpha() without a Unicode database: exact for Latin-1, and for everything above
+/// it treats every character as a letter except the common symbol, punctuation, number-form and emoji blocks.
+bool isLetterCodePoint(const char32_t cp) {
+    if (cp < 0x80) { return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z'); }
+    if (cp < 0x100) { return cp == 0xAA || cp == 0xB5 || cp == 0xBA || (cp >= 0xC0 && cp != 0xD7 && cp != 0xF7); }
+    if (cp >= 0x2000 && cp <= 0x2BFF) { return false; }   // punctuation, super/subscripts, symbols, arrows, maths, box drawing
+    if (cp >= 0x2150 && cp <= 0x218F) { return false; }           // number forms
+    if (cp >= 0x3000 && cp <= 0x303F) { return false; }           // CJK punctuation
+    if (cp >= 0xFE00 && cp <= 0xFE0F) { return false; }           // variation selectors
+    if (cp >= 0x1F000 && cp <= 0x1FFFF) { return false; }         // emoji and pictographs
     return true;
 }
 
-void Lexer::_addToken(TokenKind kind, const Literal& literal) {
-    std::string lexeme{this->m_source.substr(this->m_start, this->m_current - this->m_start)};
-    this->m_tokens.emplace_back(kind, lexeme, literal,
-        SourceLocation(this->m_filename, this->m_line, this->m_startColumn)
+} // namespace
 
-    );
+const std::map<std::string, TokenKind>& Lexer::keywords() {
+    static const std::map<std::string, TokenKind> table = {
+        {"let", TokenKind::LET},           {"const", TokenKind::CONST},   {"if", TokenKind::IF},
+        {"else", TokenKind::ELSE},         {"elseif", TokenKind::ELSEIF}, {"while", TokenKind::WHILE},
+        {"foreach", TokenKind::FOREACH},   {"return", TokenKind::RETURN}, {"break", TokenKind::BREAK},
+        {"continue", TokenKind::CONTINUE}, {"define", TokenKind::DEFINE}, {"func", TokenKind::FUNC},
+        {"struct", TokenKind::STRUCT},     {"null", TokenKind::NULL_LITERAL}, {"throw", TokenKind::THROW},
+        {"export", TokenKind::EXPORT},
+    };
+    return table;
 }
 
-[[nodiscard]] char Lexer::_peek() const {
-    if (this->_isAtEnd()) {
-        return '\0';
+Lexer::Lexer(std::string source, std::string filename) : m_source(std::move(source)), m_filename(std::move(filename)) {}
+
+std::vector<tokens::Token> Lexer::lex() {
+    while (!isAtEnd()) {
+        m_start = m_current;
+        scanToken();
     }
-    return this->m_source[this->m_current];
+    m_tokens.emplace_back(TokenKind::END_OF_FILE, "", std::monostate{}, here(m_column));
+    return m_tokens;
 }
 
-[[nodiscard]] char Lexer::_peekNext() const {
-    if (this->_isAtEnd()) {
-        return '\0';
+void Lexer::scanToken() {
+    m_startColumn = m_column;
+    const std::string text = advance();
+    const char c = text[0];
+
+    switch (c) {
+        case ' ': case '\r': case '\t': return;
+        case '\n': ++m_line; m_column = 1; return;
+
+        case '(': addToken(TokenKind::LEFT_PAREN); return;
+        case ')': addToken(TokenKind::RIGHT_PAREN); return;
+        case '[': addToken(TokenKind::LEFT_BRACKET); return;
+        case ']': addToken(TokenKind::RIGHT_BRACKET); return;
+        case '{': addToken(TokenKind::LEFT_BRACE); return;
+        case '}': addToken(TokenKind::RIGHT_BRACE); return;
+        case ',': addToken(TokenKind::COMMA); return;
+        case '.': addToken(TokenKind::DOT); return;
+        case ':': addToken(TokenKind::COLON); return;
+        case ';': addToken(TokenKind::SEMICOLON); return;
+
+        case '%': addToken(match('=') ? TokenKind::PERCENT_EQUAL : TokenKind::PERCENT); return;
+        case '!': addToken(match('=') ? TokenKind::BANG_EQUAL : TokenKind::BANG); return;
+        case '=': addToken(match('=') ? TokenKind::EQUAL_EQUAL : TokenKind::EQUAL); return;
+        case '>': addToken(match('=') ? TokenKind::GREATER_EQUAL : TokenKind::GREATER); return;
+        case '<': addToken(match('=') ? TokenKind::LESS_EQUAL : TokenKind::LESS); return;
+
+        case '+':
+            if (match('=')) { addToken(TokenKind::PLUS_EQUAL); }
+            else if (match('+')) { addToken(TokenKind::PLUS_PLUS); }
+            else { addToken(TokenKind::PLUS); }
+            return;
+        case '-':
+            if (match('-')) { addToken(TokenKind::MINUS_MINUS); }
+            else if (match('=')) { addToken(TokenKind::MINUS_EQUAL); }
+            else if (match('>')) { addToken(TokenKind::ARROW); }
+            else { addToken(TokenKind::MINUS); }
+            return;
+        case '*':
+            if (match('*')) { addToken(TokenKind::STAR_STAR); }
+            else if (match('=')) { addToken(TokenKind::STAR_EQUAL); }
+            else { addToken(TokenKind::STAR); }
+            return;
+        case '/':
+            if (match('/')) {
+                while (!isAtEnd() && peek() != '\n') { advance(); } // comment
+            } else if (match('=')) {
+                addToken(TokenKind::SLASH_EQUAL);
+            } else {
+                addToken(TokenKind::SLASH);
+            }
+            return;
+        case '|': addToken(match('|') ? TokenKind::OR : TokenKind::PIPE); return;
+        case '&':
+            if (match('&')) { addToken(TokenKind::AND); return; }
+            throw diagnostics::InvalidCharacterException("Expected '&&', found '&'.", here(m_column - 1));
+        case '?':
+            if (match('?')) { addToken(TokenKind::QUESTION_QUESTION); }
+            else if (match('.')) { addToken(TokenKind::QUESTION_DOT); }
+            else { addToken(TokenKind::QUESTION); }
+            return;
+        case '"': string(); return;
+        default: break;
     }
 
-    if (this->m_current + 1 >= this->m_source.length()) {
-        return '\0';
+    if (isAsciiDigit(c)) { number(); }
+    else if (isAsciiLetter(c) || (isNonAscii(c) && isLetterCodePoint(decodeCodePoint(text)))) { identifier(); }
+    else { throw diagnostics::InvalidCharacterException("Invalid character '" + text + "'.", here(m_column - 1)); }
+}
+
+void Lexer::string() {
+    std::string value;
+    m_startColumn = m_column;
+
+    if (isAtEnd()) { throw diagnostics::UnterminatedStringException(here(m_column - 1)); }
+
+    while (!isAtEnd()) {
+        const char c = peek();
+
+        if (c == '"') {
+            advance();
+            addToken(TokenKind::STRING, value);
+            return;
+        }
+        if (c == '\n') { // strings may span lines
+            ++m_line;
+            m_column = 1;
+            value += advance();
+            continue;
+        }
+        if (c == '\\') {
+            advance();
+            const std::string escaped = advance();
+            if (escaped == "n") { value += '\n'; }
+            else if (escaped == "t") { value += '\t'; }
+            else if (escaped == "r") { value += '\r'; }
+            else if (escaped == "f") { value += '\f'; }
+            else if (escaped == "b") { value += '\b'; }
+            else if (escaped == "\"") { value += '"'; }
+            else if (escaped == "\\") { value += '\\'; }
+            else {
+                throw diagnostics::InvalidEscapeSequenceException("Invalid escape character: " + escaped, here(m_column - 1));
+            }
+        } else {
+            value += advance();
+        }
+        if (isAtEnd()) { throw diagnostics::UnterminatedStringException(here(m_column - 1)); }
     }
-    return this->m_source[this->m_current];
 }
 
-[[nodiscard]] char Lexer::_advance() {
-    if (this->_isAtEnd()) {
-        return '\0';
+void Lexer::number() {
+    while (!isAtEnd() && isAsciiDigit(peek())) { advance(); }
+
+    if (peek() == '.' && isAsciiDigit(peekNext())) {
+        advance();
+        while (!isAtEnd() && isAsciiDigit(peek())) { advance(); }
     }
 
-    const char c{this->m_source.at(this->m_current)};
-    this->m_current++;
-    this->m_column++;
-    return c;
+    const std::string text = m_source.substr(m_start, m_current - m_start);
+    addToken(TokenKind::NUMBER, std::stod(text));
 }
 
-[[nodiscard]] bool Lexer::_isAtEnd() const {
-    return this->m_current >= this->m_source.length();
+void Lexer::identifier() {
+    while (!isAtEnd() && (isAsciiLetter(peek()) || isAsciiDigit(peek()) || peek() == '_' ||
+                          (isNonAscii(peek()) && isLetterCodePoint(decodeCodePoint(std::string_view(m_source).substr(m_current)))))) { advance(); }
+
+    const std::string value = m_source.substr(m_start, m_current - m_start);
+    if (value == "true" || value == "false") {
+        addToken(TokenKind::BOOLEAN, value == "true");
+        return;
+    }
+    const auto keyword = keywords().find(value);
+    addToken(keyword != keywords().end() ? keyword->second : TokenKind::IDENTIFIER, value);
 }
+
+bool Lexer::match(const char expected) {
+    if (isAtEnd() || peek() != expected) { return false; }
+    advance();
+    return true;
+}
+
+void Lexer::addToken(const TokenKind kind, const tokens::Literal& literal) {
+    m_tokens.emplace_back(kind, m_source.substr(m_start, m_current - m_start), literal, here(m_startColumn));
+}
+
+char Lexer::peek() const { return isAtEnd() ? '\0' : m_source[m_current]; }
+
+char Lexer::peekNext() const { return m_current + 1 < m_source.size() ? m_source[m_current + 1] : '\0'; }
+
+std::string Lexer::advance() {
+    if (isAtEnd()) { return std::string(1, '\0'); }
+    const auto lead = static_cast<unsigned char>(m_source[m_current]);
+    const std::size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+    std::string text = m_source.substr(m_current, length);
+    m_current += text.size();
+    ++m_column;
+    return text;
+}
+
+} // namespace falx::lexer

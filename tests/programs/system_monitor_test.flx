@@ -8,7 +8,7 @@ struct Process {
 }
 
 let processes = [];
-let processMap = {
+let processMap: Map<String, any> = {
     root: []
 };
 
@@ -62,7 +62,7 @@ foreach(row: rows) {
     let cols = row.split(";");
     if (cols.size == 4) {
         let idStr = cols[0];
-        let pName = cols[1];
+        let pName: String? = cols[1];
         let cpuStr = cols[2];
         let memStr = cols[3];
         

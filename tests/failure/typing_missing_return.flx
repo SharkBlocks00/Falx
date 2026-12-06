@@ -1,0 +1,5 @@
+// Expects: E7004
+
+func f = define(a: int): int {
+    if (a > 0) { return 1; }
+}

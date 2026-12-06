@@ -6,6 +6,8 @@
 #pragma once
 #include "../TypeExpression.h"
 
+namespace falx::ast {
+
 class ArrayTypeExpression final : public TypeExpression {
 private:
     TypeExpressionPtr m_element;
@@ -16,3 +18,5 @@ public:
     [[nodiscard]] const TypeExpressionPtr& getElement() const;
     [[nodiscard]] std::string toString() const override;
 };
+
+} // namespace falx::ast

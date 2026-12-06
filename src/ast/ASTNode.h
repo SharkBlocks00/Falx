@@ -11,6 +11,8 @@
 #include <variant>
 #include <vector>
 
+namespace falx::ast {
+
 class Statement;
 class Expression;
 
@@ -78,3 +80,5 @@ inline std::vector<ASTNode> flattenASTChildren(const T&... values) {
     (appendASTChildren(result, values), ...);
     return result;
 }
+
+} // namespace falx::ast

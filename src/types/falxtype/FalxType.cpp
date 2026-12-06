@@ -3,13 +3,16 @@
 // Copyright (c) Sharx All rights reserved.
 //
 
+#include <algorithm>
 #include "FalxType.h"
 
 #include <utility>
 
+namespace falx::types {
+
 
 [[nodiscard]] bool isSimpleNullable(const UnionType& _union) {
-    return _union.getMembers().size() == 2 && (std::find(_union.getMembers().begin(), _union.getMembers().end(), NULL_LITERAL) != _union.getMembers().end());
+    return _union.getMembers().size() == 2 && containsType(_union.getMembers(), NULL_LITERAL);
 }
 
 [[nodiscard]] std::string wrap(const std::shared_ptr<const FalxType>& type) {
@@ -43,7 +46,7 @@ bool PrimitiveType::equals(const FalxType &other) const {
 // UnionType
 
 UnionType::UnionType(const std::vector<std::shared_ptr<const FalxType> > &members) : m_members(members) {}
-std::vector<std::shared_ptr<const FalxType> > UnionType::getMembers() const { return m_members; }
+const std::vector<std::shared_ptr<const FalxType>>& UnionType::getMembers() const { return m_members; }
 
 bool UnionType::equals(const FalxType& other) const {
     const auto* expr = dynamic_cast<const UnionType*>(&other);
@@ -327,11 +330,11 @@ void StructInfo::setOrigin(const std::optional<std::string> &origin) {
 }
 
 void StructInfo::setField(const std::string &key, const FieldInfo &info) {
-    this->m_fields.at(key) = info;
+    this->m_fields.insert_or_assign(key, info);
 }
 
 void StructInfo::setMethod(const std::string &key, const FunctionType &method) {
-    this->m_methods.at(key) = method;
+    this->m_methods.insert_or_assign(key, method);
 }
 
 std::string StructInfo::toString() const {
@@ -373,19 +376,19 @@ bool StructInfo::equals(const FalxType &other) const {
 // StructType
 
 StructType::StructType(StructInfo info)
-    : m_info(std::move(info)) {}
+    : m_info(std::make_shared<StructInfo>(std::move(info))) {}
 
 StructInfo &StructType::getInfo() const {
-    return m_info;
+    return *m_info;
 }
 
 std::string StructType::toString() const {
-    return m_info.getName();
+    return m_info->getName();
 }
 
 bool StructType::equals(const FalxType &other) const {
     if (const auto* otherType = dynamic_cast<const StructType*>(&other)) {
-        return m_info == otherType->m_info;
+        return m_info == otherType->m_info || *m_info == *otherType->m_info;
     }
     return false;
 }
@@ -446,12 +449,11 @@ std::shared_ptr<const FalxType> makeUnion(const std::vector<std::shared_ptr<cons
         const auto* unionType = dynamic_cast<const UnionType*>(member.get());
 
         auto process = [&](const auto& candidate) {
-            if (candidate == ANY) {
+            if (sameType(candidate, ANY)) {
                 return true;
             }
 
-            if (candidate != NEVER &&
-                std::find(flattened.begin(), flattened.end(), candidate) == flattened.end()) {
+            if (!sameType(candidate, NEVER) && !containsType(flattened, candidate)) {
                 flattened.push_back(candidate);
             }
 
@@ -480,7 +482,7 @@ std::shared_ptr<const FalxType> makeUnion(const std::vector<std::shared_ptr<cons
 
 std::shared_ptr<const FalxType> makeNullable(const std::shared_ptr<const FalxType>& type) {
     /// T? (T | null)
-    return makeUnion(std::vector{type, ANY});
+    return makeUnion(std::vector{type, NULL_LITERAL});
 }
 
 std::vector<std::shared_ptr<const FalxType>> membersOf(const std::shared_ptr<const FalxType>& type) {
@@ -494,7 +496,7 @@ std::vector<std::shared_ptr<const FalxType>> membersOf(const std::shared_ptr<con
 bool isNullable(const std::shared_ptr<const FalxType> &type) {
     /// True if null appears in this type
     const auto tmp = membersOf(type);
-    return std::ranges::find(tmp, NULL_LITERAL) != tmp.end();
+    return containsType(tmp, NULL_LITERAL);
 }
 
 std::shared_ptr<const FalxType> nonNull(const std::shared_ptr<const FalxType>& type) {
@@ -503,7 +505,7 @@ std::shared_ptr<const FalxType> nonNull(const std::shared_ptr<const FalxType>& t
     std::vector<std::shared_ptr<const FalxType>> members;
 
     for (const auto& member : membersOf(type)) {
-        if (member != NULL_LITERAL) {
+        if (!sameType(member, NULL_LITERAL)) {
             members.push_back(member);
         }
     }
@@ -560,3 +562,5 @@ std::shared_ptr<const FalxType> substitute(const std::shared_ptr<const FalxType>
 
     return type;
 }
+
+} // namespace falx::types

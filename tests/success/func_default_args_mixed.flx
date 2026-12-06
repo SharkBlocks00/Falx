@@ -1,4 +1,4 @@
-func makeArray = define(first, second = 2, third = "three", fourth = false) {
+func makeArray = define(first, second: int | String = 2, third = "three", fourth = false) {
     let arr = [];
     arr.push(first);
     arr.push(second);

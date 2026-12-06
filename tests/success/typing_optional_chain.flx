@@ -1,0 +1,19 @@
+struct Node {
+    value: int;
+    next: Node? = null;
+}
+
+let tail = Node(3);
+let head: Node? = Node(1, Node(2, tail));
+let nothing: Node? = null;
+
+// a null anywhere in the chain makes the whole chain null; the rest is not evaluated
+output(head?.next?.next?.value);
+output(head?.next?.next?.next?.value);
+output(nothing?.next?.value);
+
+let numbers: int[]? = [10, 20, 30];
+let absent: int[]? = null;
+output(numbers?[1]);
+output(absent?[1]);
+output(absent?[1] ?? -1);

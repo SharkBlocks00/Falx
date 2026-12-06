@@ -1,0 +1,24 @@
+// the headline example: null-conditional call plus a default
+struct Player {
+    name: String;
+
+    func getPlayerName = define(): String {
+        return name;
+    }
+}
+
+func nameOf = define(player: Player?): String {
+    let x: String = player?.getPlayerName() ?? "anonymous";
+    return x;
+}
+
+output(nameOf(Player("Ada")));
+output(nameOf(null));
+
+// without a default the variable must be nullable
+let maybe: String? = Player("Bob")?.getPlayerName();
+output(maybe);
+let missing: Player? = null;
+let none: String? = missing?.getPlayerName();
+output(none);
+output(missing?.getPlayerName());

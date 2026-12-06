@@ -9,6 +9,8 @@
 #include <sstream>
 #include <utility>
 
+namespace falx::ast {
+
 UnionTypeExpression::UnionTypeExpression(const SourceLocation &location, std::vector<TypeExpressionPtr> members)
     : TypeExpression(location), m_members(std::move(members)) {
     if (m_members.size() < 2) {
@@ -39,3 +41,5 @@ std::string UnionTypeExpression::toString() const {
 
     return result.str();
 }
+
+} // namespace falx::ast

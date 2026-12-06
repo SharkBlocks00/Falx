@@ -1,0 +1,57 @@
+func shout = define(s: String?): String {
+    if (s == null) {
+        return "nothing";
+    }
+    return s.toUpper();
+}
+output(shout("hi"));
+output(shout(null));
+
+func both = define(a: String?, b: String?): String {
+    if (a != null && b != null) {
+        return a + b;
+    }
+    if (a == null || b == null) {
+        return "incomplete";
+    }
+    return "unreachable";
+}
+output(both("x", "y"));
+output(both("x", null));
+
+// assigning inside the branch makes the variable non-null afterwards
+let name: String? = null;
+if (name == null) {
+    name = "default";
+}
+output(name.length);
+
+// the else branch knows the opposite
+func describe = define(n: int?): String {
+    if (n == null) {
+        return "null";
+    } else {
+        return "int " + n;
+    }
+}
+output(describe(4));
+output(describe(null));
+
+// loops: the condition narrows the body, and reassignment is tracked
+struct Cell {
+    value: int;
+    next: Cell? = null;
+}
+let cursor: Cell? = Cell(1, Cell(2, Cell(3)));
+let sum = 0;
+while (cursor != null) {
+    sum += cursor.value;
+    cursor = cursor.next;
+}
+output(sum);
+
+foreach (item : ["a", "b"]) {
+    let maybe: String? = item;
+    if (maybe == null) { continue; }
+    output(maybe.toUpper());
+}

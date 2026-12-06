@@ -9,6 +9,8 @@
 
 #include "../SourceLocation.h"
 
+namespace falx::ast {
+
 
 class TypeExpression {
 private:
@@ -25,3 +27,5 @@ public:
 };
 
 using TypeExpressionPtr = std::shared_ptr<const TypeExpression>;
+
+} // namespace falx::ast

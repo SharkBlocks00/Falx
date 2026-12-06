@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <utility>
 
+namespace falx::ast {
+
 NullableTypeExpression::NullableTypeExpression(const SourceLocation &location, TypeExpressionPtr inner)
     : TypeExpression(location), m_inner(std::move(inner)) {
     if (!m_inner) {
@@ -28,3 +30,5 @@ std::string NullableTypeExpression::toString() const {
 
     return inner + "?";
 }
+
+} // namespace falx::ast

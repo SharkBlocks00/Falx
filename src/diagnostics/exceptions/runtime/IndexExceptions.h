@@ -1,91 +1,67 @@
-//
-// Created by SharkBlocks00 on 11/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "FalxRuntimeException.h"
 
-class IndexInvalidException : public FalxRuntimeException {
-public:
-    explicit IndexInvalidException(const std::variant<std::string, std::int64_t, int, std::size_t>& index, const std::size_t size, std::optional<std::string> type = std::nullopt)
-        : FalxRuntimeException(
-            "Index '" + std::visit([]<typename T>(const T& value) -> std::string {
-                if constexpr (std::is_same_v<std::decay_t<T>, std::string>) {
-                    return value;
-                } else {
-                    return std::to_string(value);
-                }
-            }, index) + "' is invalid for " + type.value_or("structure") + " with size '" + std::to_string(size) + "'") {}
 
-    template<typename Exception>
-    static void check(std::int64_t index, const std::size_t size) {
-        if (size == 0) {
-            throw Exception{index, size};
-        }
+namespace falx::diagnostics {
 
-        const auto signedSize = static_cast<std::int64_t>(size);
-
-        if (index < -signedSize || index >= signedSize) {
-            throw Exception{index, size};
-        }
-    }
-
-    static std::size_t normalize(std::int64_t index, const std::size_t size) {
-        check<IndexInvalidException>(index, size);
-
-        if (index < 0) {
-            index += static_cast<std::int64_t>(size);
-        }
-
-        return static_cast<std::size_t>(index);
-    }
+/// Anything that prints as an index: integers, sizes or text.
+struct IndexText {
+    std::string text;
+    IndexText(std::string value) : text(std::move(value)) {}
+    IndexText(const char* value) : text(value) {}
+    IndexText(int value) : text(std::to_string(value)) {}
+    IndexText(long value) : text(std::to_string(value)) {}
+    IndexText(long long value) : text(std::to_string(value)) {}
+    IndexText(unsigned long value) : text(std::to_string(value)) {}
+    IndexText(unsigned long long value) : text(std::to_string(value)) {}
 };
-
-
-class ArrayIndexInvalidException : public IndexInvalidException {
-public:
-    explicit ArrayIndexInvalidException(const std::variant<std::string, std::int64_t, int, std::size_t>& index, const std::size_t& size)
-        : IndexInvalidException(index, size, "array") {}
-
-    static void check(const std::int64_t index, const std::size_t size) {
-        IndexInvalidException::check<ArrayIndexInvalidException>(index, size);
-    }
-};
-
-class MapIndexInvalidException : public IndexInvalidException {
-public:
-    explicit MapIndexInvalidException(const std::variant<std::string, std::int64_t, int, std::size_t>& index, const std::size_t& size)
-        : IndexInvalidException(index, size, "map") {}
-
-    static void check(const std::int64_t index, const std::size_t size) {
-        IndexInvalidException::check<MapIndexInvalidException>(index, size);
-    }
-};
-
-class StringIndexInvalidException : public IndexInvalidException {
-public:
-    explicit StringIndexInvalidException(const std::variant<std::string, std::int64_t, int, std::size_t>& index, const std::size_t size)
-        : IndexInvalidException(index, size, "string") {}
-
-    static void check(const std::int64_t index, const std::size_t size) {
-        IndexInvalidException::check<StringIndexInvalidException>(index, size);
-    }
-};
-
 
 class CannotHashObjectException : public FalxRuntimeException {
 public:
-    explicit CannotHashObjectException(const std::string& object, const std::string& type, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot hash " + type + " with value of '" + object + "'", location) {}
+    CannotHashObjectException(const std::string& obj, const std::string& _type, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot hash ") + std::string(_type) + std::string(" with value of '") + std::string(obj) + std::string("'"), location) {}
+};
+
+class IndexInvalidException : public FalxRuntimeException {
+public:
+    IndexInvalidException(const IndexText& index, std::size_t size, const std::optional<std::string>& type = std::nullopt)
+        : FalxRuntimeException("Index '" + index.text + "' is invalid for " + (type ? *type : std::string("structure")) + " with size '" + std::to_string(size) + "'") {}
+};
+
+class ArrayIndexInvalidException final : public IndexInvalidException {
+public:
+    ArrayIndexInvalidException(const IndexText& index, std::size_t size)
+        : IndexInvalidException(index, size, std::string("array")) {}
+};
+
+class InvalidIndexTypeException : public FalxRuntimeException {
+public:
+    using FalxRuntimeException::FalxRuntimeException;
+};
+
+class MapIndexInvalidException final : public IndexInvalidException {
+public:
+    MapIndexInvalidException(const IndexText& index, std::size_t size)
+        : IndexInvalidException(index, size, std::string("map")) {}
 };
 
 class ObjectIsNotIndexableException : public FalxRuntimeException {
 public:
-    explicit ObjectIsNotIndexableException(const std::string& object)
-        : FalxRuntimeException("'" + object + "' is not indexable") {}
+    explicit ObjectIsNotIndexableException(const std::string& obj, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("'") + std::string(obj) + std::string("' is not indexable"), location) {}
 };
 
-class InvalidIndexTypeException : public FalxRuntimeException {
-    using FalxRuntimeException::FalxRuntimeException;
+class StringIndexInvalidException final : public IndexInvalidException {
+public:
+    StringIndexInvalidException(const IndexText& index, std::size_t size)
+        : IndexInvalidException(index, size, std::string("string")) {}
 };
+
+} // namespace falx::diagnostics

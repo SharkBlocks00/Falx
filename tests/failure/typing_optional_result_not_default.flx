@@ -1,0 +1,4 @@
+// Expects: E7000
+
+struct P { name: String; }
+func f = define(p: P?) { let n: String = p?.name; }

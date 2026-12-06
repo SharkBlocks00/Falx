@@ -8,6 +8,8 @@
 #include <iomanip>
 #include <iostream>
 
+namespace falx::diagnostics {
+
 void DiagnosticPrinter::print(const Diagnostic &diagnostic, const std::string &source) {
     if (!diagnostic.location.has_value()) {
         std::cerr << toString(diagnostic.severity)
@@ -40,12 +42,12 @@ void DiagnosticPrinter::print(const Diagnostic &diagnostic, const std::string &s
         std::cerr << "  "
                   << std::string(lineNumberWidth, ' ')
                   << " | "
-                  << std::string(location.getColumn() - 1, ' ')
+                  << std::string(location.getColumn() > 0 ? location.getColumn() - 1 : 0, ' ')
                   << "^\n";
     }
 
     for (const auto& helpMessage : diagnostic.help) {
-        std::cerr << "help: " << helpMessage << "\n\n";
+        std::cerr << "help: " << helpMessage << '\n';
     }
 
     std::cerr << '\n';
@@ -61,8 +63,11 @@ std::vector<std::string> DiagnosticPrinter::splitLines(const std::string &source
 
     std::string line;
     while (std::getline(stream, line)) {
+        if (!line.empty() && line.back() == '\r') { line.pop_back(); }
         lines.push_back(line);
     }
 
     return lines;
 }
+
+} // namespace falx::diagnostics

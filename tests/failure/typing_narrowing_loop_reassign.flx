@@ -1,0 +1,9 @@
+// Expects: E7001
+
+let s: String? = "x";
+if (s != null) {
+    while (true) {
+        output(s.length);
+        s = null;
+    }
+}

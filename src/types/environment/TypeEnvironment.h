@@ -13,6 +13,8 @@
 
 #include "../falxtype/FalxType.h"
 
+namespace falx::types {
+
 class Symbol {
 private:
     std::string m_name;
@@ -31,7 +33,7 @@ public:
     void setType(const std::shared_ptr<const FalxType>& type);
 };
 
-class TypeEnvironment {
+class TypeEnvironment : public std::enable_shared_from_this<TypeEnvironment> {
 private:
     std::shared_ptr<TypeEnvironment> m_parent;
     bool m_functionBoundary{false};
@@ -70,3 +72,5 @@ public:
     void setPending(const std::string& name);
     void setStruct(const std::string& name, const StructType& type);
 };
+
+} // namespace falx::types

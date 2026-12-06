@@ -5,6 +5,8 @@
 
 #include "SourceLocation.h"
 
+namespace falx::ast {
+
 
 SourceLocation::SourceLocation(std::string filename, const std::size_t line, const std::size_t column)
     : m_filename{std::move(filename)}, m_line{line}, m_column{column} {}
@@ -24,3 +26,5 @@ SourceLocation::SourceLocation(std::string filename, const std::size_t line, con
 [[nodiscard]] std::size_t SourceLocation::getColumn() const {
     return this->m_column;
 }
+
+} // namespace falx::ast

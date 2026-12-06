@@ -8,6 +8,8 @@
 
 #include "../TypeExpression.h"
 
+namespace falx::ast {
+
 class FunctionTypeExpression final : public TypeExpression {
 private:
     std::vector<TypeExpressionPtr> m_parameters;
@@ -23,3 +25,4 @@ public:
     [[nodiscard]] bool needsParenthesisAsPostfix() const override { return true; }
 };
 
+} // namespace falx::ast

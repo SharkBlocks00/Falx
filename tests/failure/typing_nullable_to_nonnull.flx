@@ -1,0 +1,4 @@
+// Expects: E7000
+
+func g = define(): String? { return null; }
+let x: String = g();

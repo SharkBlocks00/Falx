@@ -1,0 +1,4 @@
+// Expects: E7000
+
+let a: int[] = [1, 2];
+a.push("three");

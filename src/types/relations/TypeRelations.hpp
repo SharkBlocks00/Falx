@@ -7,6 +7,10 @@
 
 #include "../falxtype/FalxType.h"
 
+namespace falx::types {
+
 bool isAssignable(const std::shared_ptr<const FalxType>& target, const std::shared_ptr<const FalxType>& source);
 bool functionFits(const FunctionType& target, const FunctionType& source);
 bool acceptsNull(const std::shared_ptr<const FalxType>& type);
+
+} // namespace falx::types

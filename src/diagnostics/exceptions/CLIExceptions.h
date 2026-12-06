@@ -1,23 +1,31 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "FalxException.h"
 
+
+namespace falx::diagnostics {
+
 class FalxCLIException : public FalxException {
+public:
     using FalxException::FalxException;
 };
 
-class InvalidFileTypeException : public FalxException {
+class InvalidFileTypeException : public FalxCLIException {
 public:
-    explicit InvalidFileTypeException(const std::string& flag)
-        : FalxException("Invalid filetype after '" + flag + "'") {}
+    explicit InvalidFileTypeException(const std::string& flag, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxCLIException(std::string("Invalid filetype after '") + std::string(flag) + std::string("'"), location) {}
 };
 
-class MissingFilenameException : public FalxException {
+class MissingFilenameException : public FalxCLIException {
 public:
-    explicit MissingFilenameException(const std::string& flag)
-        : FalxException("Missing filename after '" + flag + "'") {}
+    explicit MissingFilenameException(const std::string& flag, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxCLIException(std::string("Missing filename after '") + std::string(flag) + std::string("'"), location) {}
 };
+
+} // namespace falx::diagnostics

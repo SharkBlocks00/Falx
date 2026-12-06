@@ -1,25 +1,32 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "IOException.h"
 
-class FileAlreadyExistsException : IOException {
+
+namespace falx::diagnostics {
+
+class FileAlreadyExistsException : public IOErrorException {
 public:
-    explicit FileAlreadyExistsException(const std::string& path, const std::optional<SourceLocation>& location)
-        : IOException("File '" + path + "' already exists", location) {}
+    explicit FileAlreadyExistsException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("File '") + std::string(path) + std::string("' already exists."), location) {}
 };
 
-class FileNotFoundException : IOException {
+class FileNotFoundException : public IOErrorException {
 public:
-    explicit FileNotFoundException(const std::string& path, const std::optional<SourceLocation>& location)
-        : IOException("File '" + path + "' does not exist", location) {}
+    explicit FileNotFoundException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("File '") + std::string(path) + std::string("' does not exist."), location) {}
 };
 
-class InvalidPathException : IOException {
+class InvalidPathException : public IOErrorException {
 public:
-    explicit InvalidPathException(const std::string& path, const std::optional<SourceLocation>& location)
-        : IOException("Path '" + path + "' is invalid", location) {}
+    explicit InvalidPathException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("Path'") + std::string(path) + std::string("' is invalid."), location) {}
 };
+
+} // namespace falx::diagnostics

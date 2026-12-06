@@ -1,31 +1,26 @@
-//
-// Created by SharkBlocks00 on 10/24/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
-#include <utility>
+
+#include <memory>
+#include <vector>
 
 #include "../Statement.h"
 
-class BlockStatement : public Statement {
-private:
-    std::vector<std::shared_ptr<Statement>>& m_statements;
+namespace falx::ast {
+
+/// `{ ... }` - runs its statements in a fresh scope.
+class BlockStatement final : public Statement {
 public:
-    explicit BlockStatement(const SourceLocation& location, std::vector<std::shared_ptr<Statement>> statements)
-    : Statement(location), m_statements(statements) {}
+    BlockStatement(SourceLocation location, std::vector<std::shared_ptr<Statement>> statements)
+        : Statement(std::move(location)), m_statements(std::move(statements)) {}
 
-    void execute(const Interpreter &interpreter, Environment &environment) override {
-        auto block = Environment(environment);
-        for (const auto &statement : m_statements) {
-            statement->execute(interpreter, block);
-        }
-    }
+    [[nodiscard]] const std::vector<std::shared_ptr<Statement>>& getStatements() const { return m_statements; }
+    [[nodiscard]] const std::vector<std::shared_ptr<Statement>>& getBody() const { return m_statements; }
 
-    [[nodiscard]] std::vector<std::shared_ptr<Statement>> &getStatements() const { return m_statements; }
-    [[nodiscard]] auto astChildren() const { return std::tie(m_statements); }
+    runtime::ExecResult execute(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
 
-    void print(std::ostream &os) const override {
-        os << "BlockStatement";
-    }
+private:
+    std::vector<std::shared_ptr<Statement>> m_statements;
 };
+
+} // namespace falx::ast

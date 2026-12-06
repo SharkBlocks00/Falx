@@ -1,36 +1,25 @@
-//
-// Created by SharkBlocks00 on 10/28/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
+
 #include "../Expression.h"
 #include "../Statement.h"
-#include "../../exceptions/ReturnException.h"
-#include "../../runtime/objects/FalxNull.h"
 
-class ReturnStatement : public Statement {
-private:
-    std::shared_ptr<Expression> m_expression;
+namespace falx::ast {
 
+/// `return` or `return value`. `value` is null for a bare return.
+class ReturnStatement final : public Statement {
 public:
-    explicit ReturnStatement(const SourceLocation& location, const std::shared_ptr<Expression>& expression)
-        : Statement(location), m_expression(expression) {}
+    ReturnStatement(SourceLocation location, std::shared_ptr<Expression> value)
+        : Statement(std::move(location)), m_value(std::move(value)) {}
 
-    void execute(const Interpreter &interpreter, Environment &environment) override {
-        std::shared_ptr<FalxValue> object = std::make_shared<FalxNull>();
-        if (this->m_expression != nullptr) {
-            object = this->m_expression->evaluate(interpreter, environment);
-        }
+    [[nodiscard]] const std::shared_ptr<Expression>& getValue() const { return m_value; }
 
-        throw ReturnException(object);
-    }
+    runtime::ExecResult execute(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
 
-    void print(std::ostream &os) const override {
-        os << "ReturnStatement";
-    }
-
-    [[nodiscard]] std::shared_ptr<Expression> getValue() const { return this->m_expression; }
-
-    [[nodiscard]] auto astChildren() const { return std::tie(m_expression); }
+private:
+    std::shared_ptr<Expression> m_value;
 };
+
+} // namespace falx::ast

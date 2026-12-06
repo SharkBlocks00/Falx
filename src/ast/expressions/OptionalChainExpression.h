@@ -1,34 +1,25 @@
-//
-// Created by SharkBlocks00 on 10/24/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "../Expression.h"
-#include "../../exceptions/NullShortCircuitException.h"
-#include "../../runtime/objects/FalxNull.h"
 
-class OptionalChainExpression : public Expression {
+namespace falx::ast {
+
+class OptionalChainExpression final : public Expression {
+public:
+    OptionalChainExpression(SourceLocation location, std::shared_ptr<Expression> chain) : Expression(std::move(location)), m_chain(std::move(chain)) {}
+    [[nodiscard]] const std::shared_ptr<Expression>& getChain() const { return m_chain; }
+
+    [[nodiscard]] runtime::ValuePtr evaluate(runtime::Interpreter& interpreter, const runtime::EnvPtr& environment) const override;
+    void print(std::ostream& os) const override;
+
 private:
     std::shared_ptr<Expression> m_chain;
-public:
-    explicit OptionalChainExpression(const SourceLocation& location, std::shared_ptr<Expression> chain)
-        : Expression(location), m_chain(std::move(chain)) {}
-
-    [[nodiscard]] std::shared_ptr<FalxValue> evaluate(const Interpreter &interpreter, Environment &environment) const override {
-        try {
-            return this->m_chain->evaluate(interpreter, environment);
-        } catch (const NullShortCircuitException &e) {
-            return std::make_unique<FalxNull>(FalxNull());
-        }
-    }
-
-    [[nodiscard]] std::shared_ptr<Expression> getChain() const { return m_chain; }
-    [[nodiscard]] auto astChildren() const { return std::tie(m_chain); }
-
-    void print(std::ostream &os) const override {
-        os << "OptionalChainExpression";
-    }
 };
+
+} // namespace falx::ast

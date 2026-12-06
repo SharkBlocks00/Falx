@@ -12,6 +12,8 @@
 #include "../../ast/types/expressions/ArrayTypeExpression.h"
 #include "../../ast/types/expressions/NamedTypeExpression.h"
 
+namespace falx::types {
+
 const std::map<std::string, std::shared_ptr<const FalxType>> BUILTIN_TYPES{
     {"int", INTEGER_LITERAL},
     {"float", FLOAT_LITERAL},
@@ -51,10 +53,10 @@ private:
     StructNames m_structNames;
     std::set<std::string> m_typeVariables;
 
-    [[nodiscard]] std::shared_ptr<const FalxType> _resolve(const TypeExpressionPtr& expression);
-    [[nodiscard]] std::shared_ptr<const FalxType> _operand(const TypeExpressionPtr &expression);
-    [[nodiscard]] std::shared_ptr<const FalxType> _resolveNamed(NamedTypeExpression expression,
-        const std::string& name, std::vector<TypeExpressionPtr> arguments
+    [[nodiscard]] std::shared_ptr<const FalxType> _resolve(const ast::TypeExpressionPtr& expression);
+    [[nodiscard]] std::shared_ptr<const FalxType> _operand(const ast::TypeExpressionPtr &expression);
+    [[nodiscard]] std::shared_ptr<const FalxType> _resolveNamed(ast::NamedTypeExpression expression,
+        const std::string& name, std::vector<ast::TypeExpressionPtr> arguments
     );
 public:
     explicit TypeResolver(
@@ -62,5 +64,7 @@ public:
         StructNames structNames = [] { return std::vector<std::string>{}; },
         std::vector<std::string> typeVariables = {});
 
-    [[nodiscard]] std::shared_ptr<const FalxType> resolve(const TypeExpressionPtr& expression, const bool& allowVoid = false);
+    [[nodiscard]] std::shared_ptr<const FalxType> resolve(const ast::TypeExpressionPtr& expression, const bool& allowVoid = false);
 };
+
+} // namespace falx::types

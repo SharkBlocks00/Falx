@@ -11,29 +11,27 @@ as it may already be tracked there or flagged as something not to be worked on u
 
 ## Development setup
 
-Falx has no external dependencies at runtime.
+Falx is written in C++23 and built with CMake; it has no external dependencies.
 
 ```bash
 git clone https://github.com/SharkBlocks00/Falx.git
 cd Falx
+cmake -S . -B build
+cmake --build build --parallel
 ```
 
-For linting, install [ruff](https://docs.astral.sh/ruff/):
-
-```bash
-pip install ruff
-```
+New `.cpp` files under `src/` are picked up automatically (re-run CMake if your IDE does not). Put code in the
+namespace of its layer and never write `using namespace` in a header.
 
 ## Making changes
 
 1. Fork the repo and create a branch from `master`.
 2. Make your changes.
 3. Add or update tests in `tests/success`, `tests/failure`, or `tests/programs` as appropriate (see below).
-4. Run the test suite and linter locally:
+4. Run the test suite locally:
 
 ```bash
-python -m src.Main --test
-ruff check .
+./build/falx test
 ```
 
 5. Open a pull request describing what changed and why.
@@ -46,11 +44,11 @@ Tests are plain `.flx` scripts, grouped by expected outcome:
 - `tests/failure/` - scripts that are expected to raise an error.
 - `tests/programs/` - larger, more realistic example programs used as integration test.
 
-The test runner (`python -m src.Main --test`) picks these up automatically based on their directory.
+The test runner (`falx test`) picks these up automatically based on their directory.
 
 ## Code style
 
-The interpreter's Python code uses `camelCase` for methods and variables (a holdover from its origins coming from Java) rather than
+The interpreter's C++ code uses `camelCase` for methods and variables (a holdover from its origins coming from Java) rather than
 the more typical `snake_case`. Some files may use `snake_case` instead, so please match the existing style within a file rather than mixing conventions.
 
 ## Reporting bugs

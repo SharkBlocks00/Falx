@@ -1,0 +1,3 @@
+// Expects: E7001
+
+func f = define(n: int?) { return n + 1; }

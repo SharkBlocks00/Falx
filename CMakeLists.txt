@@ -1,144 +1,48 @@
-cmake_minimum_required(VERSION 4.1)
-project(CFalx)
+cmake_minimum_required(VERSION 3.20)
+project(Falx VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(CFalx src/main.cpp
-        ../Falx-cpp/src/tokens/Token.cpp
-        ../Falx-cpp/src/tokens/Token.h
-        ../Falx-cpp/src/ast/SourceLocation.cpp
-        ../Falx-cpp/src/ast/SourceLocation.h
-        ../Falx-cpp/src/tokens/TokenKind.h
-        ../Falx-cpp/src/lexer/Lexer.cpp
-        ../Falx-cpp/src/lexer/Lexer.h
-        ../Falx-cpp/src/ast/Expression.h
-        ../Falx-cpp/src/runtime/environment/Environment.cpp
-        ../Falx-cpp/src/runtime/environment/Environment.h
-        ../Falx-cpp/src/ast/Variable.h
-        ../Falx-cpp/src/runtime/objects/FalxValue.cpp
-        ../Falx-cpp/src/runtime/objects/FalxValue.h
-        ../Falx-cpp/src/packages/Callable.h
-        ../Falx-cpp/src/packages/NativeFunction.h
-        ../Falx-cpp/src/runtime/interpreter/Interpreter.cpp
-        ../Falx-cpp/src/runtime/interpreter/Interpreter.h
-        ../Falx-cpp/src/ast/expressions/literals/ArrayLiteral.h
-        ../Falx-cpp/src/runtime/objects/advanced/FalxArray.cpp
-        ../Falx-cpp/src/runtime/objects/advanced/FalxArray.h
-        ../Falx-cpp/src/runtime/objects/FalxIterable.h
-        ../Falx-cpp/src/runtime/objects/FalxBoolean.h
-        ../Falx-cpp/src/ast/expressions/literals/BooleanLiteral.h
-        ../Falx-cpp/src/runtime/objects/advanced/FalxMap.cpp
-        ../Falx-cpp/src/runtime/objects/advanced/FalxMap.h
-        ../Falx-cpp/src/runtime/objects/advanced/FalxString.cpp
-        ../Falx-cpp/src/runtime/objects/advanced/FalxString.h
-        ../Falx-cpp/src/ast/expressions/literals/StringLiteral.h
-        ../Falx-cpp/src/runtime/objects/FalxNull.h
-        ../Falx-cpp/src/ast/expressions/literals/NullLiteral.h
-        src/ast/expressions/literals/MapLiteral.h
-        src/runtime/objects/advanced/FalxNumber.cpp
-        src/runtime/objects/advanced/FalxNumber.h
-        src/ast/expressions/literals/NumberLiteral.h
-        src/ast/expressions/AssignmentExpression.h
-        src/ast/expressions/BinaryExpression.h
-        src/ast/statements/VariableDeclaration.h
-        src/ast/Statement.h
-        src/parser/Parser.cpp
-        src/parser/Parser.h
-        src/ast/expressions/VariableExpression.h
-        src/ast/statements/ExpressionStatement.h
-        src/ast/expressions/LogicalExpression.h
-        src/ast/expressions/UnaryExpression.h
-        src/ast/expressions/literals/TupleLiteral.h
-        src/runtime/objects/advanced/FalxTuple.cpp
-        src/runtime/objects/advanced/FalxTuple.h
-        src/ast/expressions/DestructureAssignment.h
-        src/ast/expressions/FunctionCallExpression.h
-        src/ast/expressions/GetExpression.h
-        src/ast/expressions/IndexExpression.h
-        src/ast/expressions/IndexSetExpression.h
-        src/ast/expressions/NullCoalesceExpression.h
-        src/ast/expressions/OptionalChainExpression.h
-        src/ast/expressions/SetExpression.h
-        src/ast/statements/BlockStatement.h
-        src/ast/statements/BreakStatement.h
-        src/exceptions/BreakException.h
-        src/exceptions/ContinueException.h
-        src/exceptions/NullShortCircuitException.h
-        src/ast/statements/ContinueStatement.h
-        src/ast/statements/DestructureDeclaration.h
-        src/ast/statements/ForeachStatement.h
-        src/ast/statements/FunctionDeclaration.h
-        src/runtime/values/ParameterDefinition.h
-        src/ast/types/TypeExpression.h
-        src/ast/types/expressions/NamedTypeExpression.h
-        src/ast/types/expressions/NamedTypeExpression.cpp
-        src/ast/types/expressions/NullableTypeExpression.cpp
-        src/ast/types/expressions/NullableTypeExpression.h
-        src/ast/types/expressions/ArrayTypeExpression.cpp
-        src/ast/types/expressions/ArrayTypeExpression.h
-        src/ast/types/expressions/UnionTypeExpression.cpp
-        src/ast/types/expressions/UnionTypeExpression.h
-        src/ast/types/expressions/TupleTypeExpression.cpp
-        src/ast/types/expressions/TupleTypeExpression.h
-        src/ast/types/expressions/FunctionTypeExpression.cpp
-        src/ast/types/expressions/FunctionTypeExpression.h
-        src/runtime/values/UserFunction.h
-        src/exceptions/ReturnException.h
-        src/ast/statements/IfStatement.h
-        src/ast/statements/ReturnStatement.h
-        src/ast/statements/StructDeclaration.h
-        src/runtime/values/FieldDefinition.h
-        src/runtime/values/StructDefinition.h
-        src/runtime/values/StructConstructor.h
-        src/runtime/objects/advanced/FalxStruct.h
-        src/ast/statements/WhileStatement.h
-        src/packages/builtins/OutputFunction.h
-        src/packages/builtins/RequestFunction.h
-        src/packages/builtins/TypeOfFunction.h
-        src/packages/builtins/AssertFunction.h
-        src/types/resolver/TypeResolver.cpp
-        src/types/resolver/TypeResolver.h
-        src/types/falxtype/FalxType.h
-        src/types/falxtype/FalxType.cpp
-        src/types/environment/TypeEnvironment.cpp
-        src/types/environment/TypeEnvironment.h
-        src/types/relations/TypeRelations.cpp
-        src/types/builtins/Builtins.cpp
-        src/types/builtins/Builtins.h
-        src/helpers/StringUtils.h
-        src/types/narrowing/Narrowing.cpp
-        src/types/relations/TypeRelations.hpp
-        src/types/narrowing/Narrowing.hpp
-        src/types/expressions/ExpressionChecker.cpp
-        src/types/expressions/ExpressionChecker.hpp
-        src/types/analysis/StatementAnalysis.cpp
-        src/types/analysis/StatementAnalysis.h
-        src/types/TypeChecker.cpp
-        src/types/TypeChecker.h
-        src/diagnostics/exceptions/FalxException.h
-        src/diagnostics/exceptions/LexerExceptions.h
-        src/diagnostics/exceptions/ParserExceptions.h
-        src/diagnostics/exceptions/runtime/FalxRuntimeException.h
-        src/diagnostics/exceptions/runtime/IndexExceptions.h
-        src/diagnostics/exceptions/runtime/MethodExceptions.h
-        src/diagnostics/exceptions/runtime/ModuleExceptions.h
-        src/diagnostics/exceptions/runtime/OperationExceptions.h
-        src/diagnostics/exceptions/runtime/PropertyExceptions.h
-        src/diagnostics/exceptions/runtime/TypingExceptions.h
-        src/diagnostics/exceptions/runtime/VariableExceptions.h
-        src/diagnostics/exceptions/TypeExceptions.h
-        src/diagnostics/exceptions/CLIExceptions.h
-        src/diagnostics/exceptions/files/IOException.h
-        src/diagnostics/exceptions/files/FileExceptions.h
-        src/diagnostics/exceptions/files/ModeExceptions.h
-        src/diagnostics/exceptions/files/PathExceptions.h
-        src/diagnostics/Diagnostic.h
-        src/diagnostics/code/DiagnosticCode.hpp
-        src/diagnostics/code/DiagnosticCode.cpp
-        src/diagnostics/DiagnosticDefinition.h
-        src/diagnostics/DiagnosticSeverity.h
-        src/diagnostics/DiagnosticRegistry.hpp
-        src/diagnostics/DiagnosticFactory.hpp
-        src/diagnostics/printer/DiagnosticPrinter.hpp
-        src/diagnostics/printer/DiagnosticPrinter.cpp
-)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+include(EmbedStdlib)
+
+# Every .cpp under src/ is part of the interpreter; re-run CMake automatically when files are added.
+file(GLOB_RECURSE FALX_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/*.cpp")
+list(REMOVE_ITEM FALX_SOURCES "${PROJECT_SOURCE_DIR}/src/main.cpp")
+
+falx_embed_stdlib(FALX_STDLIB_SOURCE)
+
+add_library(falx_core STATIC ${FALX_SOURCES} ${FALX_STDLIB_SOURCE})
+target_include_directories(falx_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_definitions(falx_core PRIVATE FALX_TESTS_DIR="${PROJECT_SOURCE_DIR}/tests")
+
+if(MSVC)
+    target_compile_options(falx_core PUBLIC /W4 /permissive- /utf-8 /EHsc)
+else()
+    target_compile_options(falx_core PUBLIC -Wall -Wextra)
+endif()
+
+add_executable(falx src/main.cpp)
+target_link_libraries(falx PRIVATE falx_core)
+
+# Give the main thread a generous stack for the waking tree interpreter (Linux already has 8 MB).
+if(MSVC)
+    target_link_options(falx PRIVATE /STACK:33554432)
+elseif(WIN32)
+    target_link_options(falx PRIVATE -Wl,--stack,33554432)
+endif()
+
+# `ctest` runs the language test suite from the project root.
+enable_testing()
+add_test(NAME falx-language-tests
+         COMMAND falx test --dir "${PROJECT_SOURCE_DIR}/tests"
+         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+
+install(TARGETS falx RUNTIME DESTINATION bin)

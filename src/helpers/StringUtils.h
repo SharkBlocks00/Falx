@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace falx::util {
+
 inline int levenshteinDistance(const std::string& a, const std::string& b) {
     std::vector<int> previous(b.size() + 1);
     std::vector<int> current(b.size() + 1);
@@ -65,3 +67,5 @@ inline std::vector<std::string> getCloseMatches(const std::string& name, const s
 
     return result;
 }
+
+} // namespace falx::util

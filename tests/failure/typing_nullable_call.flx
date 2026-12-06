@@ -1,0 +1,4 @@
+// Expects: E7001
+
+struct P { func hi = define(): String { return "hi"; } }
+func f = define(p: P?) { p.hi(); }

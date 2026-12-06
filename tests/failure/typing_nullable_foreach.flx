@@ -1,0 +1,3 @@
+// Expects: E7001
+
+func f = define(a: int[]?) { foreach (i : a) { output(i); } }

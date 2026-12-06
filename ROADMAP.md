@@ -16,7 +16,6 @@ Features currently in development or planned for the immediate future:
 
 Larger features that fit Falx's current direction:
 
-* [ ] **Packaging** - make Falx installable through `pip` or available as a standalone executable rather than requiring `python -m src.Main`
 * [ ] **Ternary operators** - add a concise conditional expression syntax
 * [ ] **Pattern matching** - potentially introduce a `match`/`switch`-style statement
 * [ ] **OOP** - classes, class inheritance, and upgraded structs with additional features

@@ -1,919 +1,691 @@
-//
-// Created by SharkBlocks00 on 11/7/2026.
-// Copyright (c) Sharx All rights reserved.
-//
+// Type inference for expressions. Mirrors the Python reference implementation (types/ExpressionChecker.py):
+// every kind of expression has one `expression_<Name>` method, and each failure raises the specific diagnostic.
 
 #include "ExpressionChecker.hpp"
 
 #include <algorithm>
-#include <ranges>
+#include <cctype>
+#include <sstream>
 
-#include "../relations/TypeRelations.hpp"
-#include "../../ast/expressions/FunctionCallExpression.h"
-#include "../../ast/expressions/GetExpression.h"
-#include "../../ast/expressions/IndexExpression.h"
-#include "../../ast/expressions/OptionalChainExpression.h"
-#include "../../ast/expressions/VariableExpression.h"
-#include "../../ast/expressions/literals/BooleanLiteral.h"
-#include "../../ast/expressions/literals/NullLiteral.h"
-#include "../../ast/expressions/literals/NumberLiteral.h"
-#include "../../ast/expressions/literals/StringLiteral.h"
+#include "../../diagnostics/exceptions/AllExceptions.h"
 #include "../../helpers/StringUtils.h"
 #include "../builtins/Builtins.h"
+#include "../relations/TypeRelations.hpp"
 
-std::optional<std::shared_ptr<const FalxType>> binaryResult(const TokenKind& op, const std::shared_ptr<const FalxType>& left, const std::shared_ptr<const FalxType>& right) {
-    const bool bothNumeric = std::ranges::find(NUMERIC, left) != NUMERIC.end() && std::ranges::find(NUMERIC, right) != NUMERIC.end();
-    const auto numericResult = *FLOAT_LITERAL == *left || *FLOAT_LITERAL == *right? FLOAT_LITERAL : INTEGER_LITERAL;
+namespace falx::types {
+
+using namespace diagnostics;
+using TypePtr = std::shared_ptr<const FalxType>;
+using tokens::TokenKind;
+
+namespace {
+
+bool same(const TypePtr& a, const TypePtr& b) { return *a == *b; }
+
+bool oneOf(const TypePtr& type, const std::vector<TypePtr>& candidates) {
+    return std::ranges::any_of(candidates, [&](const TypePtr& candidate) { return same(type, candidate); });
+}
+
+template <typename Container>
+bool hasToken(const Container& container, const TokenKind kind) { return std::ranges::find(container, kind) != container.end(); }
+
+bool hasNull(const TypePtr& type) {
+    const auto* union_ = dynamic_cast<const UnionType*>(type.get());
+    return union_ != nullptr && std::ranges::any_of(union_->getMembers(), [](const TypePtr& m) { return same(m, NULL_LITERAL); });
+}
+
+/// Python's str.capitalize(): first character upper case, the rest lower case.
+std::string capitalize(std::string text) {
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        text[i] = static_cast<char>(i == 0 ? std::toupper(static_cast<unsigned char>(text[i])) : std::tolower(static_cast<unsigned char>(text[i])));
+    }
+    return text;
+}
+
+std::string operatorSymbol(const TokenKind kind) {
+    const auto found = OPERATOR_SYMBOLS.find(kind);
+    return found != OPERATOR_SYMBOLS.end() ? found->second : std::string(tokens::to_string(kind));
+}
+
+} // namespace
+
+// ------------------------------------------------------------------ helpers shared with the statement checker
+
+std::optional<TypePtr> binaryResult(const TokenKind& op, const TypePtr& left, const TypePtr& right) {
+    const bool bothNumeric = oneOf(left, NUMERIC) && oneOf(right, NUMERIC);
+    const TypePtr numericResult = same(left, FLOAT_LITERAL) || same(right, FLOAT_LITERAL) ? FLOAT_LITERAL : INTEGER_LITERAL;
 
     if (op == TokenKind::PLUS) {
-        if (bothNumeric) {
-            return numericResult;
-        }
-        if (std::ranges::find(NUMERIC, left) != NUMERIC.end() && *right == *STRING_LITERAL) {
-            return STRING_LITERAL;
-        }
-
-        if (const auto tmp = {STRING_LITERAL, INTEGER_LITERAL, FLOAT_LITERAL, BOOLEAN_LITERAL}; *left == *STRING_LITERAL && std::ranges::find(tmp, right) != tmp.end()) {
-            return STRING_LITERAL;
-        }
+        if (bothNumeric) { return numericResult; }
+        if (oneOf(left, NUMERIC) && same(right, STRING_LITERAL)) { return STRING_LITERAL; }
+        if (same(left, STRING_LITERAL) && oneOf(right, {STRING_LITERAL, INTEGER_LITERAL, FLOAT_LITERAL, BOOLEAN_LITERAL})) { return STRING_LITERAL; }
+    } else if (op == TokenKind::MINUS || op == TokenKind::SLASH || op == TokenKind::PERCENT) {
+        if (bothNumeric) { return numericResult; }
+    } else if (op == TokenKind::STAR) {
+        if (bothNumeric) { return numericResult; }
+        if (oneOf(left, NUMERIC) && same(right, STRING_LITERAL)) { return STRING_LITERAL; }
+    } else if (hasToken(COMPARISONS, op)) {
+        if (bothNumeric) { return BOOLEAN_LITERAL; }
     }
-
-    else if (op == TokenKind::MINUS || op == TokenKind::SLASH || op == TokenKind::PERCENT) {
-        if (bothNumeric) {
-            return numericResult;
-        }
-    }
-
-    else if (op == TokenKind::STAR) {
-        if (bothNumeric) {
-            return numericResult;
-        }
-        if (std::ranges::find(NUMERIC, left) != NUMERIC.end() && *right == *STRING_LITERAL) {
-            return STRING_LITERAL;
-        }
-    } else if (std::ranges::find(COMPARISONS, op) != COMPARISONS.end()) {
-        if (bothNumeric) {
-            return BOOLEAN_LITERAL;
-        }
-    }
-
-    return nullptr;
+    return std::nullopt;
 }
 
-std::shared_ptr<const FalxType> widen(std::shared_ptr<const FalxType> type, const bool& mut) {
-    if (*type == *NEVER || *type == *NULL_LITERAL) {
-        return ANY;
-    }
+TypePtr widen(TypePtr type, const bool& mut) {
+    // A bare `null` says nothing about what a variable will hold later, so a `let` gets `any`.
+    if ((same(type, NEVER) || same(type, NULL_LITERAL)) && mut) { return ANY; }
 
     if (const auto* array = dynamic_cast<const ArrayType*>(type.get());
-        array && (*array->getElementType() == *NEVER || *array->getElementType() == *NULL_LITERAL)
-    ) {
+        array && (same(array->getElementType(), NEVER) || same(array->getElementType(), NULL_LITERAL))) {
         return std::make_shared<ArrayType>(ANY);
     }
-
     if (const auto* map = dynamic_cast<const MapType*>(type.get());
-        map && (*map->getValueType() == *NEVER || *map->getValueType() == *NULL_LITERAL)
-    ) {
+        map && (same(map->getValueType(), NEVER) || same(map->getValueType(), NULL_LITERAL))) {
         return std::make_shared<MapType>(map->getKeyType(), ANY);
     }
-
     return type;
 }
 
-std::shared_ptr<const FalxType> flowType(std::shared_ptr<const FalxType> declared, std::shared_ptr<const FalxType> value) {
-    if (*value == *ANY || !isNullable(declared)) {
-        return declared;
-    }
-
-    if (isAssignable(declared, value)) {
-        return value;
-    }
-
-    return declared;
+TypePtr flowType(TypePtr declared, TypePtr value) {
+    if (same(value, ANY) || !isNullable(declared)) { return declared; }
+    return isAssignable(declared, value) ? value : declared;
 }
 
-// ExpressionChecker
+// ------------------------------------------------------------------ plumbing
 
-std::shared_ptr<const FalxType> ExpressionChecker::infer(const std::shared_ptr<Expression> &expression, std::optional<std::shared_ptr<const FalxType> > expected) {
-    if (!expression) {
-        throw std::invalid_argument("Expression cannot be null");
-    }
+TypePtr ExpressionChecker::infer(const std::shared_ptr<ast::Expression>& expression, std::optional<TypePtr> expected) {
+    if (!expression) { throw std::invalid_argument("Expression cannot be null"); }
 
-    if (const auto node = std::dynamic_pointer_cast<NumberLiteral>(expression)) {
-        return expression_NumberLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<StringLiteral>(expression)) {
-        return expression_StringLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<BooleanLiteral>(expression)) {
-        return expression_BooleanLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<NullLiteral>(expression)) {
-        return expression_NullLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<ArrayLiteral>(expression)) {
-        return expression_ArrayLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<MapLiteral>(expression)) {
-        return expression_MapLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<TupleLiteral>(expression)) {
-        return expression_TupleLiteral(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<VariableExpression>(expression)) {
-        return expression_VariableExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<AssignmentExpression>(expression)) {
-        return expression_AssignmentExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<DestructureAssignment>(expression)) {
-        return expression_DestructureAssignmentExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<BinaryExpression>(expression)) {
-        return expression_BinaryExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<UnaryExpression>(expression)) {
-        return expression_UnaryExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<LogicalExpression>(expression)) {
-        return expression_LogicalExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<NullCoalesceExpression>(expression)) {
-        return expression_NullCoalesceExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<OptionalChainExpression>(expression)) {
-        return expression_OptionalChainExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<GetExpression>(expression)) {
-        return expression_GetExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<SetExpression>(expression)) {
-        return expression_SetExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<IndexExpression>(expression)) {
-        return expression_IndexExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<IndexSetExpression>(expression)) {
-        return expression_IndexSetExpression(*node, expected);
-    }
-    if (const auto node = std::dynamic_pointer_cast<FunctionCallExpression>(expression)) {
-        return expression_FunctionCallExpression(*node, expected);
-    }
+    if (const auto node = std::dynamic_pointer_cast<ast::NumberLiteral>(expression)) { return expression_NumberLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::StringLiteral>(expression)) { return expression_StringLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::BooleanLiteral>(expression)) { return expression_BooleanLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::NullLiteral>(expression)) { return expression_NullLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::ArrayLiteral>(expression)) { return expression_ArrayLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::MapLiteral>(expression)) { return expression_MapLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::TupleLiteral>(expression)) { return expression_TupleLiteral(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::VariableExpression>(expression)) { return expression_VariableExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::AssignmentExpression>(expression)) { return expression_AssignmentExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::DestructureAssignment>(expression)) { return expression_DestructureAssignmentExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::BinaryExpression>(expression)) { return expression_BinaryExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::UnaryExpression>(expression)) { return expression_UnaryExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::LogicalExpression>(expression)) { return expression_LogicalExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::NullCoalesceExpression>(expression)) { return expression_NullCoalesceExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::OptionalChainExpression>(expression)) { return expression_OptionalChainExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::GetExpression>(expression)) { return expression_GetExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::SetExpression>(expression)) { return expression_SetExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::IndexExpression>(expression)) { return expression_IndexExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::IndexSetExpression>(expression)) { return expression_IndexSetExpression(*node, expected); }
+    if (const auto node = std::dynamic_pointer_cast<ast::FunctionCallExpression>(expression)) { return expression_FunctionCallExpression(*node, expected); }
 
-    throw std::runtime_error{"Type checking is not implemented for this expression type."};
+    throw TypeCheckError("Type checking is not implemented for this kind of expression.", expression->getLocation());
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::inferValue(const std::shared_ptr<Expression> &expression, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto type = infer(expression, expected);
-
-    if (type == VOID) {
-        throw std::runtime_error{this->describe(expression) + " does not return a value."};
+TypePtr ExpressionChecker::inferValue(const std::shared_ptr<ast::Expression>& expression, std::optional<TypePtr> expected) {
+    const TypePtr type = infer(expression, expected);
+    if (same(type, VOID)) {
+        throw VoidValueException(describe(expression) + " does not return a value", expression->getLocation());
     }
-
     return type;
 }
 
-std::pair<Facts, Facts> ExpressionChecker::factsFor(const std::shared_ptr<Expression> &condition) {
-    return conditionFacts(condition, [this](const auto& name) { return m_environment->typeOf(name);});
+std::pair<Facts, Facts> ExpressionChecker::factsFor(const std::shared_ptr<ast::Expression>& condition) {
+    return conditionFacts(condition, [this](const auto& name) { return m_environment->typeOf(name); });
 }
 
-
-std::string ExpressionChecker::describe(const std::shared_ptr<Expression> &expression) {
-    if (const auto* var = dynamic_cast<const VariableExpression*>(expression.get())) {
-        return "'"+ var->getName() + "'";
-    }
-
-    if (const auto* get = dynamic_cast<const GetExpression*>(expression.get())) {
-        return "'" + source(expression) + "'";
-    }
-
-    if (const auto* fun = dynamic_cast<const FunctionCallExpression*>(expression.get())) {
-        return "the result of '" + source(expression) + "'";
-    }
-
+std::string ExpressionChecker::describe(const std::shared_ptr<ast::Expression>& expression) {
+    if (const auto* variable = dynamic_cast<const ast::VariableExpression*>(expression.get())) { return "'" + variable->getName() + "'"; }
+    if (dynamic_cast<const ast::GetExpression*>(expression.get()) != nullptr) { return "'" + source(expression) + "'"; }
+    if (dynamic_cast<const ast::FunctionCallExpression*>(expression.get()) != nullptr) { return "the result of '" + source(expression) + "'"; }
     return "this expression";
 }
 
-std::string ExpressionChecker::source(const std::shared_ptr<Expression> &expression) {
-    if (const auto* var = dynamic_cast<const VariableExpression*>(expression.get())) {
-        return var->getName();
+std::string ExpressionChecker::source(const std::shared_ptr<ast::Expression>& expression) {
+    if (const auto* variable = dynamic_cast<const ast::VariableExpression*>(expression.get())) { return variable->getName(); }
+    if (const auto* get = dynamic_cast<const ast::GetExpression*>(expression.get())) {
+        return source(get->getObject()) + (get->isOptional() ? "?." : ".") + get->getProperty();
     }
-
-    if (const auto* get = dynamic_cast<const GetExpression*>(expression.get())) {
-        std::ostringstream result;
-        result << source(expression);
-        if (get->isOptional()) {
-            result << "?.";
-        } else {
-            result << ".";
-        }
-        result << get->getProperty();
-        return result.str();
-    }
-
-    if (const auto* fun = dynamic_cast<const FunctionCallExpression*>(expression.get())) {
-        return source(fun->getCallee()) + "(...)";
-    }
-
-    if (const auto* idx = dynamic_cast<const IndexExpression*>(expression.get())) {
-        return source(idx->getObject()) + "[...]";
-    }
-
-    if (const auto* opt = dynamic_cast<const OptionalChainExpression*>(expression.get())) {
-        return source(opt->getChain());
-    }
-
+    if (const auto* call = dynamic_cast<const ast::FunctionCallExpression*>(expression.get())) { return source(call->getCallee()) + "(...)"; }
+    if (const auto* index = dynamic_cast<const ast::IndexExpression*>(expression.get())) { return source(index->getObject()) + "[...]"; }
+    if (const auto* chain = dynamic_cast<const ast::OptionalChainExpression*>(expression.get())) { return source(chain->getChain()); }
     return "...";
 }
 
-void ExpressionChecker::requireAssignable(const std::shared_ptr<const FalxType> &expected, const std::shared_ptr<const FalxType> &actual, const std::string &what, std::optional<SourceLocation> location) {
-    if (!isAssignable(expected, actual)) {
-        throw std::runtime_error{"Cannot assign '" + actual->toString() + "' to " + what + " of type '" + expected->toString() + "'"};
+void ExpressionChecker::requireAssignable(const TypePtr& expected, const TypePtr& actual, const std::string& what, const std::optional<ast::SourceLocation>& location) {
+    if (isAssignable(expected, actual)) { return; }
+
+    std::string message = "Cannot assign '" + actual->toString() + "' to " + what + " of type '" + expected->toString() + "'";
+    if (isNullable(actual) && isAssignable(expected, nonNull(actual))) {
+        message += ": the value may be null. Use '?? default' to supply a value, or allow null with '";
+        message += dynamic_cast<const UnionType*>(expected.get()) == nullptr ? expected->toString() + "?'" : expected->toString() + " | null'";
     }
+    throw TypeMismatchException(message, location);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::nonNullReceiver(const std::shared_ptr<const FalxType> &type, const Expression& node, const std::shared_ptr<Expression> &receiver, const std::string &action, const bool &optional) {
-    if (*type == *ANY || !isNullable(type)) {
-        return type;
-    }
+TypePtr ExpressionChecker::nonNullReceiver(const TypePtr& type, const ast::Expression& node, const std::shared_ptr<ast::Expression>& receiver, const std::string& action, const bool& optional) {
+    // Removes null from something that is being dereferenced, or complains. `?.` and `?[` allow null and mark the chain.
+    if (same(type, ANY) || !isNullable(type)) { return type; }
 
     if (optional) {
-        if (!this->m_chains.empty()) {
-            this->m_chains.back() = true;
-        }
+        if (!m_chains.empty()) { m_chains.back() = true; }
         return nonNull(type);
     }
+    if (same(type, NULL_LITERAL)) { throw NullableValueException("Cannot " + action + " on null", node.getLocation()); }
 
-    if (*type == *NULL_LITERAL) {
-        throw std::runtime_error{"Cannot " + action + " on null."};
-    }
-
-    throw std::runtime_error{describe(receiver) + " may be null, so you cannot " + action + " on it."};
+    throw NullableValueException(
+        capitalize(describe(receiver)) + " may be null ('" + type->toString() + "'), so you cannot " + action + " on it. "
+        "Use '?.' to only do so when it is not null, or check it against null first",
+        node.getLocation());
 }
 
+// ------------------------------------------------------------------ literals
 
-// Literals
-
-std::shared_ptr<const FalxType> ExpressionChecker::expression_NumberLiteral(const NumberLiteral &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    if (std::holds_alternative<int>(node.getValue())) {
-        return INTEGER_LITERAL;
-    }
-    return FLOAT_LITERAL;
+TypePtr ExpressionChecker::expression_NumberLiteral(const ast::NumberLiteral& node, std::optional<TypePtr>) {
+    return std::holds_alternative<std::int64_t>(node.getValue()) ? INTEGER_LITERAL : FLOAT_LITERAL;
 }
+TypePtr ExpressionChecker::expression_StringLiteral(const ast::StringLiteral&, std::optional<TypePtr>) { return STRING_LITERAL; }
+TypePtr ExpressionChecker::expression_BooleanLiteral(const ast::BooleanLiteral&, std::optional<TypePtr>) { return BOOLEAN_LITERAL; }
+TypePtr ExpressionChecker::expression_NullLiteral(const ast::NullLiteral&, const std::optional<TypePtr>&) { return NULL_LITERAL; }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_StringLiteral(const StringLiteral &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    return STRING_LITERAL;
-}
+TypePtr ExpressionChecker::expression_ArrayLiteral(const ast::ArrayLiteral& node, const std::optional<TypePtr>& expected) {
+    const auto elementHint = hint<ArrayType>(expected, [](const ArrayType& t) { return t.getElementType(); });
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_BooleanLiteral(const BooleanLiteral &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    return BOOLEAN_LITERAL;
-}
+    if (node.getElements().empty()) { return std::make_shared<ArrayType>(elementHint ? *elementHint : ANY); }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_NullLiteral(const NullLiteral &node, const std::optional<std::shared_ptr<const FalxType>>& expected) {
-    return NULL_LITERAL;
-}
+    std::vector<TypePtr> elementTypes;
+    for (const auto& element : node.getElements()) { elementTypes.push_back(inferValue(element, elementHint)); }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_ArrayLiteral(const ArrayLiteral &node, const std::optional<std::shared_ptr<const FalxType> > &expected) {
-    const auto elementHint = this->hint<ArrayType>(expected, [](const ArrayType& t) { return t.getElementType(); });
-
-    if (node.getElements().empty()) {
-        return elementHint ? std::make_shared<ArrayType>(*elementHint) : std::make_shared<ArrayType>(ANY);
-    }
-
-    std::vector<std::shared_ptr<const FalxType>> elementTypes;
-
-    for (const auto& element : node.getElements()) {
-        elementTypes.push_back(inferValue(element, elementHint));
-    }
-
-    if (elementHint && std::ranges::all_of(std::as_const(elementTypes), [&elementHint](const auto& t) {
-        return isAssignable(*elementHint, t);
-    })) {
+    if (elementHint && std::ranges::all_of(elementTypes, [&](const TypePtr& t) { return isAssignable(*elementHint, t); })) {
         return std::make_shared<ArrayType>(*elementHint);
     }
-
     return std::make_shared<ArrayType>(makeUnion(elementTypes));
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_MapLiteral(const MapLiteral &node, const std::optional<std::shared_ptr<const FalxType> >& expected) {
-    const auto valueHint = this->hint<MapType>(expected, [](const MapType& t) { return t.getValueType(); });
-    if (node.getValues().empty()) {
-        return valueHint? std::make_shared<MapType>(STRING_LITERAL, valueHint.value()) : std::make_shared<MapType>(STRING_LITERAL, ANY);
+TypePtr ExpressionChecker::expression_MapLiteral(const ast::MapLiteral& node, const std::optional<TypePtr>& expected) {
+    const auto valueHint = hint<MapType>(expected, [](const MapType& t) { return t.getValueType(); });
+
+    if (node.getValues().empty()) { return std::make_shared<MapType>(STRING_LITERAL, valueHint ? *valueHint : ANY); }
+
+    std::vector<TypePtr> valueTypes;
+    for (const auto& entry : node.getValues()) { valueTypes.push_back(inferValue(entry.second, valueHint)); }
+
+    if (valueHint && std::ranges::all_of(valueTypes, [&](const TypePtr& t) { return isAssignable(*valueHint, t); })) {
+        return std::make_shared<MapType>(STRING_LITERAL, *valueHint);
     }
 
-    std::vector<std::shared_ptr<const FalxType>> valueTypes;
-
-    for (const auto&[_, snd] : node.getValues()) {
-        valueTypes.push_back(this->inferValue(snd, valueHint));
-    }
-
-    if (valueHint && std::all_of(valueTypes.cbegin(), valueTypes.cend(),
-        [&valueHint](const auto& t) { return isAssignable(*valueHint, t); }
-    )) {
-        return std::make_shared<MapType>(STRING_LITERAL, valueHint.value());
-    }
-
-    const std::set<std::shared_ptr<const FalxType>> distinct{valueTypes.begin(), valueTypes.end()};
-    return distinct.size() == 1? std::make_shared<MapType>(STRING_LITERAL, valueTypes[0]) : std::make_shared<MapType>(STRING_LITERAL, ANY);
+    // A map whose values differ is used like a record, so its values are `any`; structs give typed fields.
+    const bool allSame = std::ranges::all_of(valueTypes, [&](const TypePtr& t) { return same(t, valueTypes.front()); });
+    return std::make_shared<MapType>(STRING_LITERAL, allSame ? valueTypes.front() : ANY);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_TupleLiteral(const TupleLiteral& node, const std::optional<std::shared_ptr<const FalxType>>& expected) {
-    std::vector<std::shared_ptr<const FalxType>> hints;
-
+TypePtr ExpressionChecker::expression_TupleLiteral(const ast::TupleLiteral& node, const std::optional<TypePtr>& expected) {
+    const std::vector<TypePtr>* hints = nullptr;
     if (expected && *expected) {
-        if (const auto tupleType =
-                std::dynamic_pointer_cast<const TupleType>(*expected);
-            tupleType &&
-            tupleType->getElementTypes().size() == node.getElements().size()) {
-            hints = tupleType->getElementTypes();
-            }
-    }
-
-    std::vector<std::shared_ptr<const FalxType>> elementTypes;
-
-    for (std::size_t i = 0; i < node.getElements().size(); ++i) {
-        std::optional<std::shared_ptr<const FalxType>> elementHint;
-
-        if (!hints.empty()) {
-            elementHint = hints[i];
+        if (const auto* tuple = dynamic_cast<const TupleType*>(expected->get()); tuple && tuple->getElementTypes().size() == node.getElements().size()) {
+            hints = &tuple->getElementTypes();
         }
-
-        elementTypes.push_back(
-            inferValue(node.getElements()[i], elementHint)
-        );
     }
 
+    std::vector<TypePtr> elementTypes;
+    for (std::size_t i = 0; i < node.getElements().size(); ++i) {
+        std::optional<TypePtr> elementHint;
+        if (hints != nullptr) { elementHint = (*hints)[i]; }
+        elementTypes.push_back(inferValue(node.getElements()[i], elementHint));
+    }
     return std::make_shared<TupleType>(std::move(elementTypes));
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_VariableExpression(const VariableExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) const {
-    if (const auto type = this->m_environment->typeOf(node.getName())) {
-        return *type;
-    }
+// ------------------------------------------------------------------ variables and assignment
 
-    if (this->m_environment->isPending(node.getName())) {
-        return ANY;
-    }
-
-    throw std::runtime_error{"Undefined variable '" + node.getName() + "'"};
+TypePtr ExpressionChecker::expression_VariableExpression(const ast::VariableExpression& node, std::optional<TypePtr>) const {
+    if (const auto type = m_environment->typeOf(node.getName())) { return *type; }
+    if (m_environment->isPending(node.getName())) { return ANY; } // declared further down; legal to refer to from inside a function
+    throw UndefinedVariableException(node.getName(), node.getLocation());
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_AssignmentExpression(const AssignmentExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto symbol = this->m_environment->lookup(node.getName());
+TypePtr ExpressionChecker::expression_AssignmentExpression(const ast::AssignmentExpression& node, std::optional<TypePtr>) {
+    const auto symbol = m_environment->lookup(node.getName());
 
     if (!symbol) {
-        if (this->m_environment->isPending(node.getName())) {
-            return this->inferValue(node.getValue());
-        }
-        throw std::runtime_error{"Undefined variable '" + node.getName() + "'"};
+        if (m_environment->isPending(node.getName())) { return inferValue(node.getValue()); }
+        throw UndefinedVariableException(node.getName(), node.getLocation());
     }
+    if (!(*symbol)->isMutable()) { throw AssignToConstantException(node.getName(), node.getLocation()); }
 
-    if (!symbol.value()->isMutable()) {
-        throw std::runtime_error{"Cannot assign to constant '" + node.getName() + "'"};
-    }
-
-    const auto value = this->inferValue(node.getValue(), symbol.value()->getType());
-    this->requireAssignable(symbol.value()->getType(), value, "variable '" + node.getName() + "'", node.getValue()->getLocation());
-    this->m_environment->narrow(node.getName(), flowType(symbol.value()->getType(), value));
+    const TypePtr declared = (*symbol)->getType();
+    const TypePtr value = inferValue(node.getValue(), declared);
+    requireAssignable(declared, value, "variable '" + node.getName() + "'", node.getValue()->getLocation());
+    m_environment->narrow(node.getName(), flowType(declared, value));
     return value;
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_DestructureAssignmentExpression(const DestructureAssignment &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto value = this->inferValue(node.getValue());
-    const auto elementTypes = ExpressionChecker::unpackTuple(value, node.getTargets().size(), node.getLocation());
+TypePtr ExpressionChecker::expression_DestructureAssignmentExpression(const ast::DestructureAssignment& node, std::optional<TypePtr>) {
+    const TypePtr value = inferValue(node.getValue());
+    const auto elementTypes = unpackTuple(value, static_cast<int>(node.getTargets().size()), node.getLocation());
 
-    for (std::size_t i = 0; i < node.getTargets().size() && i < elementTypes.size(); ++i) {
-        auto& target = node.getTargets()[i];
-        auto& element = elementTypes[i];
+    for (std::size_t i = 0; i < node.getTargets().size(); ++i) {
+        const auto& target = node.getTargets()[i];
+        const auto symbol = m_environment->lookup(target->getName());
 
-        auto symbol = this->m_environment->lookup(target.getName());
-
-        if (symbol == nullptr) {
-            if (this->m_environment->isPending(target.getName())) {
-                continue;
-            }
-
-            throw std::runtime_error{"Undefined variable '" + target.getName() + "'"};
+        if (!symbol) {
+            if (m_environment->isPending(target->getName())) { continue; }
+            throw UndefinedVariableException(target->getName(), target->getLocation());
         }
+        if (!(*symbol)->isMutable()) { throw AssignToConstantException(target->getName(), target->getLocation()); }
 
-        if (!symbol.value()->isMutable()) {
-            throw std::runtime_error{"Cannot assign to constant '" + target.getName() + "'"};
-        }
-
-        this->requireAssignable(symbol.value()->getType(), element, "variable '" + target.getName() + "'", target.getLocation());
-        this->m_environment->narrow(target.getName(), flowType(symbol.value()->getType(), value));
+        const TypePtr declared = (*symbol)->getType();
+        requireAssignable(declared, elementTypes[i], "variable '" + target->getName() + "'", target->getLocation());
+        m_environment->narrow(target->getName(), flowType(declared, elementTypes[i]));
     }
     return value;
 }
 
-std::vector<std::shared_ptr<const FalxType> > ExpressionChecker::unpackTuple(const std::shared_ptr<const FalxType> &value, const int &count, const SourceLocation &location) {
-    if (*value == *ANY) {
-        std::vector<std::shared_ptr<const FalxType>> ret;
-        for (std::size_t i = 0; i < count; ++i) {
-            ret.push_back(ANY);
-        }
-        return ret;
-    }
+std::vector<TypePtr> ExpressionChecker::unpackTuple(const TypePtr& value, const int& count, const ast::SourceLocation& location) {
+    if (same(value, ANY)) { return std::vector<TypePtr>(static_cast<std::size_t>(count), ANY); }
 
     if (const auto* tuple = dynamic_cast<const TupleType*>(value.get())) {
-        if (tuple->getElementTypes().size() != count) {
-            throw std::runtime_error{"Invalid count for destructiring!"};
+        if (tuple->getElementTypes().size() != static_cast<std::size_t>(count)) {
+            throw DestructureCountException(count, static_cast<std::int64_t>(tuple->getElementTypes().size()), location);
         }
         return tuple->getElementTypes();
     }
 
-    if (isNullable(value) && *nonNull(value) != *NEVER && dynamic_cast<const TupleType*>(nonNull(value).get())) {
-        throw std::runtime_error{"Cannot destructure '" + value->toString() + "': it may be null"};
+    if (isNullable(value) && !same(nonNull(value), NEVER) && dynamic_cast<const TupleType*>(nonNull(value).get()) != nullptr) {
+        throw NullableValueException("Cannot destructure '" + value->toString() + "': it may be null", location);
     }
-
-    throw std::runtime_error{"Unexpectedly found a tuple!"};
+    throw UnexpectedTypeException("tuple", value->toString(), location);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_BinaryExpression(const BinaryExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto op = node.getOperator().getTokenKind();
-    const auto left = this->inferValue(node.getLeft());
-    const auto right = this->inferValue(node.getRight());
+// ------------------------------------------------------------------ operators
 
-    if (std::ranges::find(EQUALITIES, op) != EQUALITIES.end()) {
-        return BOOLEAN_LITERAL;
+void ExpressionChecker::operatorError(const TokenKind op, const TypePtr& left, const TypePtr& right, const ast::SourceLocation& location) {
+    const std::string l = left->toString();
+    const std::string r = right->toString();
+    switch (op) {
+        case TokenKind::PLUS: throw CannotAddWithValueException(l, r, location);
+        case TokenKind::MINUS: throw CannotMinusFromValueException(l, r, location);
+        case TokenKind::STAR: throw CannotMultiplyByValueException(r, l, location);
+        case TokenKind::SLASH: throw CannotDivideByValueException(r, l, location);
+        case TokenKind::PERCENT: throw CannotModWithValueException(l, r, location);
+        default:
+            // At runtime the right-hand side is the one that fails to convert when the left is a number.
+            if (oneOf(left, NUMERIC)) { throw located(CannotConvertToTypeException(r, "float"), location); }
+            throw located(CannotCompareToException(l, r), location);
     }
+}
+
+void ExpressionChecker::rejectMaybeNull(const TypePtr& type, const std::shared_ptr<ast::Expression>& operand, const TokenKind& op, const ast::SourceLocation& location) {
+    if (hasNull(type)) {
+        throw NullableValueException(
+            capitalize(describe(operand)) + " may be null ('" + type->toString() + "'), so it cannot be used with '" + operatorSymbol(op) +
+            "'. Use '?\?' to supply a default first",
+            location);
+    }
+}
+
+TypePtr ExpressionChecker::expression_BinaryExpression(const ast::BinaryExpression& node, std::optional<TypePtr>) {
+    const TokenKind op = node.getOperator().getTokenKind();
+    const TypePtr left = inferValue(node.getLeft());
+    const TypePtr right = inferValue(node.getRight());
+
+    if (hasToken(EQUALITIES, op)) { return BOOLEAN_LITERAL; }
 
     rejectMaybeNull(left, node.getLeft(), op, node.getLocation());
     rejectMaybeNull(right, node.getRight(), op, node.getLocation());
 
-    std::vector<std::shared_ptr<const FalxType>> results;
-
-    for (const auto& leftM : membersOf(left)) {
-        for (const auto& rightM : membersOf(right)) {
-            if (const auto tmp = std::vector{leftM, rightM}; std::ranges::find(tmp, ANY) != tmp.end()) {
-                results.push_back(std::ranges::find(COMPARISONS, op) != COMPARISONS.end()? BOOLEAN_LITERAL : ANY);
+    std::vector<TypePtr> results;
+    for (const auto& leftMember : membersOf(left)) {
+        for (const auto& rightMember : membersOf(right)) {
+            if (same(leftMember, ANY) || same(rightMember, ANY)) {
+                results.push_back(hasToken(COMPARISONS, op) ? BOOLEAN_LITERAL : ANY);
                 continue;
             }
-
-            const auto result = binaryResult(op, leftM, rightM);
-            if (results.empty()) {
-                throw std::runtime_error{"Wrong operand"};
-            }
+            const auto result = binaryResult(op, leftMember, rightMember);
+            if (!result) { operatorError(op, leftMember, rightMember, node.getLocation()); }
             results.push_back(*result);
         }
     }
-
     return makeUnion(results);
 }
 
+TypePtr ExpressionChecker::expression_UnaryExpression(const ast::UnaryExpression& node, std::optional<TypePtr>) {
+    const TypePtr operand = inferValue(node.getExpression());
+    const bool minus = node.getOperator().getTokenKind() == TokenKind::MINUS;
 
-void ExpressionChecker::rejectMaybeNull(const std::shared_ptr<const FalxType> &type, const std::shared_ptr<Expression> &operand, const TokenKind &_operator, const SourceLocation &location) {
-    if (const auto* ty = dynamic_cast<const UnionType*>(type.get());
-         ty && std::ranges::any_of(ty->getMembers(), [](const auto& member) { return *member == *NULL_LITERAL; })){
-        throw std::runtime_error{"Potentially null value!"};
-    }
-}
-
-std::shared_ptr<const FalxType> ExpressionChecker::expression_UnaryExpression(const UnaryExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto& operand = this->inferValue(node.getExpression());
-    const auto& op = node.getOperator().getTokenKind();
-
-    if (dynamic_cast<const UnionType*>(operand.get()) && isNullable(operand)) {
-        throw std::runtime_error{"Potentially null value!!"};
+    if (hasNull(operand)) {
+        throw NullableValueException(
+            capitalize(describe(node.getExpression())) + " may be null ('" + operand->toString() + "'), so it cannot be used with '" + (minus ? "-" : "!") + "'",
+            node.getLocation());
     }
 
-    const std::vector<std::shared_ptr<const FalxType>> accepted = op == TokenKind::MINUS? NUMERIC
-        : std::vector{BOOLEAN_LITERAL, STRING_LITERAL};
-
-    std::vector<std::shared_ptr<const FalxType>> results;
+    std::vector<TypePtr> results;
     for (const auto& member : membersOf(operand)) {
-        if (*member == *ANY) {
-            results.push_back(op == TokenKind::MINUS? ANY : BOOLEAN_LITERAL);
-        } else if (std::ranges::contains(accepted, member)) {
-            results.push_back(op == TokenKind::MINUS? member : BOOLEAN_LITERAL);
+        if (same(member, ANY)) {
+            results.push_back(minus ? ANY : BOOLEAN_LITERAL);
+        } else if (minus ? oneOf(member, NUMERIC) : oneOf(member, {BOOLEAN_LITERAL, STRING_LITERAL})) {
+            results.push_back(minus ? member : BOOLEAN_LITERAL);
         } else {
-            throw std::runtime_error{"Cannot invert value " + member->toString() + "!"};
+            throw CannotInvertValueException(member->toString(), node.getLocation());
         }
     }
-
     return makeUnion(results);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_LogicalExpression(const LogicalExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto& op = node.getOperator().getTokenKind();
-    const auto left = this->inferValue(node.getLeft());
-    this->requireTruthy(left, node.getLeft(), OPERATOR_SYMBOLS.at(op), node.getLocation());
+void ExpressionChecker::requireTruthy(const TypePtr& type, const std::shared_ptr<ast::Expression>& operand, const std::string& op, const ast::SourceLocation& location) {
+    if (hasNull(type)) {
+        throw NullableValueException(
+            capitalize(describe(operand)) + " may be null ('" + type->toString() + "'), so it cannot be used as a condition with '" + op + "'", location);
+    }
+    for (const auto& member : membersOf(type)) {
+        if (!oneOf(member, {ANY, BOOLEAN_LITERAL, STRING_LITERAL})) {
+            throw located(CannotEvaluateValueException(member->toString(), op), location);
+        }
+    }
+}
 
-    const auto& [whenTrue, whenFalse] = this->factsFor(node.getLeft());
+TypePtr ExpressionChecker::expression_LogicalExpression(const ast::LogicalExpression& node, std::optional<TypePtr>) {
+    const TokenKind op = node.getOperator().getTokenKind();
+    const TypePtr left = inferValue(node.getLeft());
+    requireTruthy(left, node.getLeft(), operatorSymbol(op), node.getLocation());
 
-    const auto& facts = op == TokenKind::AND? whenTrue: whenFalse;
-
-    const auto right = scope([&](TypeEnvironment&) { return inferValue(node.getRight()); }, facts);
-
+    const auto [whenTrue, whenFalse] = factsFor(node.getLeft());
+    const TypePtr right = scope([&](TypeEnvironment&) { return inferValue(node.getRight()); }, op == TokenKind::AND ? whenTrue : whenFalse);
     return makeUnion({left, right});
 }
 
-void ExpressionChecker::requireTruthy(const std::shared_ptr<const FalxType> &type, const std::shared_ptr<Expression> &operand, const std::string &_operator, const SourceLocation &location) {
-    if (dynamic_cast<const UnionType*>(type.get()) && isNullable(type)) {
-        throw std::runtime_error{"Potentially null value!!!"};
-    }
-
-    const auto tmp = std::vector{ANY, BOOLEAN_LITERAL, STRING_LITERAL};
-    for (const auto& member : membersOf(type)) {
-        if (!std::ranges::contains(tmp, member)) {
-            throw std::runtime_error{"Cannot evaluate value"};
-        }
-    }
-}
-
-std::shared_ptr<const FalxType> ExpressionChecker::expression_NullCoalesceExpression(const NullCoalesceExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    const auto& left = this->inferValue(node.getLeft(), expected);
-    const auto& right = this->inferValue(node.getRight(), expected);
-
-    if (*left == *ANY) {
-        return ANY;
-    }
-
+TypePtr ExpressionChecker::expression_NullCoalesceExpression(const ast::NullCoalesceExpression& node, std::optional<TypePtr> expected) {
+    const TypePtr left = inferValue(node.getLeft(), expected);
+    const TypePtr right = inferValue(node.getRight(), expected);
+    if (same(left, ANY)) { return ANY; }
     return makeUnion({nonNull(left), right});
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_OptionalChainExpression(const OptionalChainExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    this->m_chains.push_back(false);
+// ------------------------------------------------------------------ member access
 
-    std::shared_ptr<const FalxType> inner;
-
+TypePtr ExpressionChecker::expression_OptionalChainExpression(const ast::OptionalChainExpression& node, std::optional<TypePtr> expected) {
+    m_chains.push_back(false);
+    TypePtr inner;
     try {
-        inner = infer(node.getChain(), std::move(expected));
+        inner = infer(node.getChain(), expected);
     } catch (...) {
-        this->m_chains.pop_back();
+        m_chains.pop_back();
         throw;
     }
-
-    const auto& shortCircuits = this->m_chains.back();
-    this->m_chains.pop_back();
-
-    return shortCircuits && *inner != *VOID? makeNullable(inner) : inner;
+    const bool shortCircuits = m_chains.back();
+    m_chains.pop_back();
+    return shortCircuits && !same(inner, VOID) ? makeNullable(inner) : inner;
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_GetExpression(const GetExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    std::shared_ptr<const FalxType> receiver = this->inferValue(node.getObject());
-    receiver = this->nonNullReceiver(receiver, node, node.getObject(), "read '" + node.getProperty() + "'", node.isOptional());
-    return this->memberType(receiver, node.getProperty(), node);
+TypePtr ExpressionChecker::expression_GetExpression(const ast::GetExpression& node, std::optional<TypePtr>) {
+    TypePtr receiver = inferValue(node.getObject());
+    receiver = nonNullReceiver(receiver, node, node.getObject(), "read '" + node.getProperty() + "'", node.isOptional());
+    return memberType(receiver, node.getProperty(), node.getObject(), node.getLocation());
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::memberType(const std::shared_ptr<const FalxType> &receiver, const std::string &name, const std::variant<GetExpression, SetExpression> &node) {
-    if (*receiver == *NEVER) {
-        return NEVER;
-    }
-
-    std::vector<std::shared_ptr<const FalxType>> results;
-
-    for (const auto& member : membersOf(receiver)) {
-        results.push_back(this->_singleMember(member, name, node));
-    }
-
+TypePtr ExpressionChecker::memberType(const TypePtr& receiver, const std::string& name, const std::shared_ptr<ast::Expression>& object, const ast::SourceLocation& location) {
+    if (same(receiver, NEVER)) { return NEVER; }
+    std::vector<TypePtr> results;
+    for (const auto& member : membersOf(receiver)) { results.push_back(_singleMember(member, name, object, location)); }
     return makeUnion(results);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::_singleMember(const std::shared_ptr<const FalxType> &receiver, const std::string &name, std::variant<GetExpression, SetExpression> node) {
-    const auto& object = std::holds_alternative<GetExpression>(node)? std::get<GetExpression>(node).getObject() : std::get<SetExpression>(node).getObject();
-
-    if (*receiver == *ANY) {
-        return ANY;
-    }
+TypePtr ExpressionChecker::_singleMember(const TypePtr& receiver, const std::string& name, const std::shared_ptr<ast::Expression>& object, const ast::SourceLocation& location) {
+    if (same(receiver, ANY)) { return ANY; }
 
     std::vector<std::string> candidates;
 
-    if (const auto* _struct = dynamic_cast<const StructType*>(receiver.get())) {
-        const auto& info = _struct->getInfo();
-        if (info.getFields().contains(name)) {
-            return info.getFields().at(name).getType();
-        }
-
-        if (info.getMethods().contains(name)) {
-            return std::make_shared<FunctionType>(info.getMethods().at(name));
-        }
-
-        for (const auto &fieldName: info.getFields() | std::views::keys) {
-            candidates.push_back(fieldName);
-        }
-
-        for (const auto& methodName : info.getMethods() | std::views::keys) {
-            candidates.push_back(methodName);
-        }
-    }
-    else if (const auto* module = dynamic_cast<const ModuleType*>(receiver.get())) {
-        if (module->getExports().contains(name)) {
-            return module->getExports().at(name);
-        }
-        for (const auto& exportName : module->getExports() | std::views::keys) {
-            candidates.push_back(exportName);
-        }
-    }
-    else {
-        if (const auto& member = builtinMember(receiver, name)) {
-            return *member;
-        }
-        if (const auto* r = dynamic_cast<const MapType*>(receiver.get())) {
-            return r->getValueType();
-        }
-
-        for (const auto& key : builtinMemberNames(receiver)) {
-            candidates.push_back(key);
-        }
+    if (const auto* structure = dynamic_cast<const StructType*>(receiver.get())) {
+        const StructInfo& info = structure->getInfo();
+        if (const auto field = info.getFields().find(name); field != info.getFields().end()) { return field->second.getType(); }
+        if (const auto method = info.getMethods().find(name); method != info.getMethods().end()) { return std::make_shared<FunctionType>(method->second); }
+        for (const auto& entry : info.getFields()) { candidates.push_back(entry.first); }
+        for (const auto& entry : info.getMethods()) { candidates.push_back(entry.first); }
+    } else if (const auto* module = dynamic_cast<const ModuleType*>(receiver.get())) {
+        if (const auto exported = module->getExports().find(name); exported != module->getExports().end()) { return exported->second; }
+        for (const auto& entry : module->getExports()) { candidates.push_back(entry.first); }
+    } else {
+        if (const auto member = builtinMember(receiver, name)) { return *member; }
+        // `map.key` reads like a property, so the key is assumed to exist; `map[key]` is nullable.
+        if (const auto* map = dynamic_cast<const MapType*>(receiver.get())) { return map->getValueType(); }
+        candidates = builtinMemberNames(receiver);
     }
 
-    std::string message = "'" + source(object) + "' ("+receiver->toString()+") as no property '" + name + "'";
-    if (const auto close = getCloseMatches(name, candidates, 1); !close.empty()) {
-        message += ", did you mean '" + close.front() + "'?";
-    }
-    throw std::runtime_error{"Cannot access property: " + message};
+    std::string message = "'" + source(object) + "' (" + receiver->toString() + ") has no property '" + name + "'";
+    if (const auto close = util::getCloseMatches(name, candidates, 1); !close.empty()) { message += ", did you mean '" + close.front() + "'?"; }
+    throw CannotAccessPropertyException(message, location);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_SetExpression(const SetExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    auto receiver = this->inferValue(node.getObject());
+TypePtr ExpressionChecker::expression_SetExpression(const ast::SetExpression& node, std::optional<TypePtr>) {
+    TypePtr receiver = inferValue(node.getObject());
     receiver = nonNullReceiver(receiver, node, node.getObject(), "set '" + node.getProperty() + "'", false);
-
-    auto value = this->inferValue(node.getValue());
-    const auto& target = this->_settableMember(receiver, node);
+    TypePtr value = inferValue(node.getValue());
+    const TypePtr target = _settableMember(receiver, node);
 
     if (node.getOperator()) {
-        value = this->_combineForAssignment(node.getOperator()->getTokenKind(), target, value, node.getLocation());
+        value = _combineForAssignment(node.getOperator()->getTokenKind(), target, value, node.getLocation());
     }
-
     requireAssignable(target, value, "property '" + node.getProperty() + "'", node.getValue()->getLocation());
     return value;
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::_settableMember(const std::shared_ptr<const FalxType> &receiver, const SetExpression &node) {
-    std::vector<std::shared_ptr<const FalxType>> results;
-
+TypePtr ExpressionChecker::_settableMember(const TypePtr& receiver, const ast::SetExpression& node) {
+    std::vector<TypePtr> results;
     for (const auto& member : membersOf(receiver)) {
-        if (*member == *ANY) {
+        if (same(member, ANY)) {
             results.push_back(ANY);
-        }
-        else if (const auto* _struct = dynamic_cast<const StructType*>(member.get())) {
-            const auto& field = _struct->getInfo().getFields().at(node.getProperty());
-            results.push_back(field.getType());
-        }
-        else if (const auto* map = dynamic_cast<const MapType*>(member.get())) {
+        } else if (const auto* structure = dynamic_cast<const StructType*>(member.get())) {
+            const auto field = structure->getInfo().getFields().find(node.getProperty());
+            if (field == structure->getInfo().getFields().end()) {
+                throw located(CannotSetPropertyException(structure->getInfo().getName(), node.getProperty()), node.getLocation());
+            }
+            results.push_back(field->second.getType());
+        } else if (const auto* map = dynamic_cast<const MapType*>(member.get())) {
             results.push_back(map->getValueType());
-        }
-        else if (const auto* tup = dynamic_cast<const TupleType*>(member.get())) {
-            throw std::runtime_error{"Cannot set immutable tuple"};
-        }
-        else {
-            throw std::runtime_error{"Cannot set property!"};
+        } else if (dynamic_cast<const TupleType*>(member.get()) != nullptr) {
+            throw ImmutableValueException("tuple", node.getLocation());
+        } else {
+            throw located(CannotSetPropertyException(member->toString(), node.getProperty()), node.getLocation());
         }
     }
-
     return makeUnion(results);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::_combineForAssignment(const TokenKind &_operator, const std::shared_ptr<const FalxType> &current, const std::shared_ptr<const FalxType> &value, const SourceLocation &location) {
-    std::vector<std::shared_ptr<const FalxType>> results;
-
-
-    for (const auto& leftM : membersOf(current)) {
-        for (const auto& rightM : membersOf(value)) {
-            if (const auto tmp = std::vector{leftM, rightM}; std::ranges::contains(tmp, ANY)) {
+TypePtr ExpressionChecker::_combineForAssignment(const TokenKind& op, const TypePtr& current, const TypePtr& value, const ast::SourceLocation& location) {
+    std::vector<TypePtr> results;
+    for (const auto& leftMember : membersOf(current)) {
+        for (const auto& rightMember : membersOf(value)) {
+            if (same(leftMember, ANY) || same(rightMember, ANY)) {
                 results.push_back(ANY);
                 continue;
             }
-            const auto& result = binaryResult(_operator, leftM, rightM);
-            if (!result) {
-                throw std::runtime_error{"Operator error!"};
-            }
+            const auto result = binaryResult(op, leftMember, rightMember);
+            if (!result) { operatorError(op, leftMember, rightMember, location); }
             results.push_back(*result);
         }
     }
-
     return makeUnion(results);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_IndexExpression(const IndexExpression &node, std::optional<std::shared_ptr<const FalxType> > expected) {
-    auto receiver = this->inferValue(node.getObject());
+TypePtr ExpressionChecker::expression_IndexExpression(const ast::IndexExpression& node, std::optional<TypePtr>) {
+    TypePtr receiver = inferValue(node.getObject());
     receiver = nonNullReceiver(receiver, node, node.getObject(), "index", node.isOptional());
-    const auto& index = this->inferValue(node.getIndex());
+    const TypePtr index = inferValue(node.getIndex());
+    if (same(receiver, NEVER)) { return NEVER; }
 
-    if (*receiver == *NEVER) {
-        return NEVER;
-    }
-
-    std::vector<std::shared_ptr<const FalxType>> results;
-
-    for (const auto& member : membersOf(receiver)) {
-        results.push_back(this->_indexInto(member, index, node));
-    }
-
+    std::vector<TypePtr> results;
+    for (const auto& member : membersOf(receiver)) { results.push_back(_indexInto(member, index, node)); }
     return makeUnion(results);
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::_indexInto(const std::shared_ptr<const FalxType> &receiver, const std::shared_ptr<const FalxType> &index, const IndexExpression &node) {
-    if (*receiver == *ANY) {
-        return ANY;
-    }
+// Note: the Python reference calls `_index_into` but never defines it (so indexing crashes its checker);
+// this is the intended behaviour.
+TypePtr ExpressionChecker::_indexInto(const TypePtr& receiver, const TypePtr& index, const ast::IndexExpression& node) {
+    if (same(receiver, ANY)) { return ANY; }
 
     if (const auto* map = dynamic_cast<const MapType*>(receiver.get())) {
-        requireAssignable(
-            map->getKeyType(),
-            index,
-            "map key",
-            node.getIndex()->getLocation()
-        );
-
+        requireAssignable(map->getKeyType(), index, "map key", node.getIndex()->getLocation());
         return makeNullable(map->getValueType());
     }
 
-    const auto* arr = dynamic_cast<const ArrayType*>(receiver.get());
-    const auto* tup = dynamic_cast<const TupleType*>(receiver.get());
+    const auto* array = dynamic_cast<const ArrayType*>(receiver.get());
+    const auto* tuple = dynamic_cast<const TupleType*>(receiver.get());
 
-    if ( *receiver == *STRING_LITERAL || arr || tup) {
-        requireIndex(index, node);
+    if (same(receiver, STRING_LITERAL) || array != nullptr || tuple != nullptr) {
+        requireIndex(index, node.getIndex()->getLocation());
 
-        if (*receiver == *STRING_LITERAL) {
-            return STRING_LITERAL;
-        }
+        if (same(receiver, STRING_LITERAL)) { return STRING_LITERAL; }
+        if (array != nullptr) { return array->getElementType(); }
 
-        if (arr) {
-            return arr->getElementType();
-        }
-
-        if (
-            const auto* num = dynamic_cast<const NumberLiteral*>(node.getIndex().get());
-            num && std::holds_alternative<int>(num->getValue())
-        ) {
-            const auto position = std::get<int>(num->getValue());
-            const auto size = static_cast<std::ptrdiff_t>(tup->getElementTypes().size());
-
+        // A literal position into a tuple gives that element's exact type.
+        if (const auto* number = dynamic_cast<const ast::NumberLiteral*>(node.getIndex().get());
+            number != nullptr && std::holds_alternative<std::int64_t>(number->getValue())) {
+            const auto position = std::get<std::int64_t>(number->getValue());
+            const auto size = static_cast<std::int64_t>(tuple->getElementTypes().size());
             if (-size <= position && position < size) {
-                return tup->getElementTypes().at(
-                    static_cast<std::size_t>(position < 0 ? position + size : position)
-                );
+                return tuple->getElementTypes().at(static_cast<std::size_t>(position < 0 ? position + size : position));
             }
         }
-
-        return makeUnion(tup->getElementTypes());
+        return makeUnion(tuple->getElementTypes());
     }
-
-    throw std::runtime_error{"Object is not indexable!"};
+    throw ObjectIsNotIndexableException(receiver->toString(), node.getLocation());
 }
 
-void ExpressionChecker::requireIndex(const std::shared_ptr<const FalxType> &index, const std::variant<IndexExpression, IndexSetExpression> &node) {
+void ExpressionChecker::requireIndex(const TypePtr& index, const ast::SourceLocation& location) {
     if (!isAssignable(INTEGER_LITERAL, index)) {
-        throw std::runtime_error{"Index must be an int, but got '" + index->toString() + "'"};
+        throw InvalidIndexTypeException("Index must be an int, but got '" + index->toString() + "'", location);
     }
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_IndexSetExpression(const IndexSetExpression &node, const std::optional<std::shared_ptr<const FalxType> >& expected) {
-    auto receiver = this->inferValue(node.getObject());
-    receiver = nonNullReceiver(receiver, node, node.getObject(), "assign on index", false);
+TypePtr ExpressionChecker::expression_IndexSetExpression(const ast::IndexSetExpression& node, const std::optional<TypePtr>&) {
+    TypePtr receiver = inferValue(node.getObject());
+    receiver = nonNullReceiver(receiver, node, node.getObject(), "assign an index", false);
+    const TypePtr index = inferValue(node.getIndex());
+    TypePtr value = inferValue(node.getValue());
 
-    const auto& index = this->inferValue(node.getIndex());
-    auto value = this->inferValue(node.getValue());
-
-    std::vector<std::shared_ptr<const FalxType>> targets;
-
+    std::vector<TypePtr> targets;
     for (const auto& member : membersOf(receiver)) {
-        if (*member == *ANY) {
+        if (same(member, ANY)) {
             targets.push_back(ANY);
-        }
-        else if (const auto* arr = dynamic_cast<const ArrayType*>(member.get())) {
-            requireIndex(index, node);
-            targets.push_back(arr->getElementType());
-        }
-        else if (const auto* map = dynamic_cast<const MapType*>(member.get())) {
+        } else if (const auto* array = dynamic_cast<const ArrayType*>(member.get())) {
+            requireIndex(index, node.getIndex()->getLocation());
+            targets.push_back(array->getElementType());
+        } else if (const auto* map = dynamic_cast<const MapType*>(member.get())) {
             requireAssignable(map->getKeyType(), index, "map key", node.getIndex()->getLocation());
             targets.push_back(map->getValueType());
-        }
-        else if (dynamic_cast<const TupleType*>(member.get())) {
-            throw std::runtime_error{"Immutable tuple found!"};
-        }
-        else {
-            throw std::runtime_error{"Object not indexable!"};
+        } else if (dynamic_cast<const TupleType*>(member.get()) != nullptr) {
+            throw ImmutableValueException("tuple", node.getLocation());
+        } else {
+            throw located(ObjectIsNotIndexableException(member->toString()), node.getLocation());
         }
     }
 
-    const auto& target = makeUnion(targets);
+    const TypePtr target = makeUnion(targets);
 
     if (node.getOperator()) {
-        value = _combineForAssignment(node.getOperator()->getTokenKind(), dynamic_cast<const MapType*>(receiver.get())? makeNullable(target) : target, value, node.getLocation());
+        const bool isMap = dynamic_cast<const MapType*>(receiver.get()) != nullptr;
+        value = _combineForAssignment(node.getOperator()->getTokenKind(), isMap ? makeNullable(target) : target, value, node.getLocation());
     }
-
     requireAssignable(target, value, "element", node.getValue()->getLocation());
     return value;
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::expression_FunctionCallExpression(const FunctionCallExpression &node, const std::optional<std::shared_ptr<const FalxType> >& expected) {
-    if (const auto& module = _requireCall(node)) return *module;
+// ------------------------------------------------------------------ calls
 
-    auto callee = this->inferValue(node.getCallee());
+TypePtr ExpressionChecker::expression_FunctionCallExpression(const ast::FunctionCallExpression& node, const std::optional<TypePtr>&) {
+    if (const auto module = _requireCall(node)) { return *module; }
 
-    if (*callee == *ANY) {
-        for (const auto& argument : node.getArguments()) {
-            static_cast<void>(this->inferValue(argument));
-        }
+    const auto inferArguments = [&] { for (const auto& argument : node.getArguments()) { (void)inferValue(argument); } };
+
+    TypePtr callee = inferValue(node.getCallee());
+    if (same(callee, ANY)) {
+        inferArguments();
         return ANY;
     }
 
     callee = nonNullReceiver(callee, node, node.getCallee(), "call it", false);
-    if (*callee == *NEVER) {
-        for (const auto& argument : node.getArguments()) {
-            static_cast<void>(this->inferValue(argument));
-        }
+    if (same(callee, NEVER)) { // e.g. `x?.method()` where x is known to be null: never runs
+        inferArguments();
         return NEVER;
     }
 
     std::vector<FunctionType> signatures;
-
     for (const auto& member : membersOf(callee)) {
-        if (*member == *ANY) {
-            continue;
-        }
-        if (const auto* fun = dynamic_cast<const FunctionType*>(member.get())) {
-            signatures.push_back(*fun);
-        } else {
-            throw std::runtime_error{"Object not callable!"};
-        }
+        if (same(member, ANY)) { continue; }
+        const auto* function = dynamic_cast<const FunctionType*>(member.get());
+        if (function == nullptr) { throw ObjectNotCallableException(member->toString(), node.getLocation()); }
+        signatures.push_back(*function);
     }
 
     if (signatures.empty()) {
-        for (const auto& argument : node.getArguments()) {
-            static_cast<void>(this->inferValue(argument));
-        }
+        inferArguments();
         return ANY;
     }
-
-    if (signatures.size() > 1) {
-        signatures = {_commonSignature(signatures, node)};
-    }
-
+    if (signatures.size() > 1) { signatures = {_commonSignature(signatures, node)}; }
     return _checkCall(signatures.front(), node);
 }
 
-FunctionType ExpressionChecker::_commonSignature(const std::vector<FunctionType> &signatures, const FunctionCallExpression &node) {
-    if (signatures.empty()) {
-        throw std::invalid_argument{"Expected at least one signature"};
-    }
+FunctionType ExpressionChecker::_commonSignature(const std::vector<FunctionType>& signatures, const ast::FunctionCallExpression& node) {
+    // Calling a union of functions only works if they take the same parameters.
+    const FunctionType& first = signatures.front();
+    std::vector<TypePtr> all;
+    for (const auto& signature : signatures) { all.push_back(std::make_shared<FunctionType>(signature)); }
 
-    const auto& first = signatures.front();
-
-    for (std::size_t i = 1; i < signatures.size(); ++i) {
-        if (const auto& other = signatures[i];
-            other.getParameterTypes() != first.getParameterTypes() ||
-            other.getMinArguments() != first.getMinArguments()
-        ) {
-            throw std::runtime_error{"Object not callable!!"};
-        }
-    }
-
-    std::vector<std::shared_ptr<const FalxType>> returnTypes;
-
+    std::vector<TypePtr> returns;
     for (const auto& signature : signatures) {
-        returnTypes.push_back(signature.getReturnType());
+        const bool sameParameters = signature.getParameterTypes().size() == first.getParameterTypes().size() &&
+            std::ranges::equal(signature.getParameterTypes(), first.getParameterTypes(), [](const TypePtr& a, const TypePtr& b) { return same(a, b); });
+        if (!sameParameters || signature.getMinArguments() != first.getMinArguments()) {
+            throw ObjectNotCallableException(makeUnion(all)->toString(), node.getLocation());
+        }
+        returns.push_back(signature.getReturnType());
     }
-
-    return FunctionType{first.getParameterTypes(), makeUnion(returnTypes), first.getRequired(), first.getParameterNames()};
+    return FunctionType(first.getParameterTypes(), makeUnion(returns), first.getRequired(), first.getParameterNames());
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::_checkCall(const FunctionType &signature, const FunctionCallExpression &node) {
-    if (const auto& count = node.getArguments().size(); !(signature.getMinArguments() <= count && count <= signature.getMaxArguments())) {
-        throw std::runtime_error{"Wrong number of arguments!"};
+TypePtr ExpressionChecker::_checkCall(const FunctionType& signature, const ast::FunctionCallExpression& node) {
+    const std::size_t count = node.getArguments().size();
+
+    if (count < signature.getMinArguments() || count > signature.getMaxArguments()) {
+        const std::size_t low = signature.getMinArguments();
+        const std::size_t high = signature.getMaxArguments();
+        const std::string expected = low == high ? std::to_string(low) : std::to_string(low) + " to " + std::to_string(high);
+        throw InvalidArgumentCountException(std::nullopt, std::nullopt,
+            "Expected " + expected + " argument" + (expected == "1" ? "" : "s") + ", but got " + std::to_string(count), node.getLocation());
     }
 
-    for (std::size_t i = 0; i < node.getArguments().size(); ++i) {
-        const auto& arg = node.getArguments()[i];
-        const auto& parameter = signature.getParameterTypes().at(i);
-        const auto& actual = this->inferValue(arg, parameter);
+    for (std::size_t position = 0; position < count; ++position) {
+        const TypePtr parameter = signature.getParameterTypes()[position];
+        const auto& argument = node.getArguments()[position];
+        const TypePtr actual = inferValue(argument, parameter);
 
-        const auto& name = i < signature.getParameterNames().size() ? signature.getParameterNames().at(i) : "";
-
-        requireAssignable(parameter, actual, name, node.getLocation());
+        const bool named = position < signature.getParameterNames().size() && !signature.getParameterNames()[position].empty();
+        const std::string what = named ? "parameter '" + signature.getParameterNames()[position] + "'" : "argument " + std::to_string(position + 1);
+        requireAssignable(parameter, actual, what, argument->getLocation());
     }
-
     return signature.getReturnType();
 }
 
-std::optional<std::shared_ptr<const FalxType> > ExpressionChecker::_requireCall(const FunctionCallExpression &node) {
-    const auto& callee = node.getCallee();
-    if (const auto* req = dynamic_cast<const VariableExpression*>(callee.get()); !req || req->getName() != "require") {
-        return std::nullopt;
-    }
+std::optional<TypePtr> ExpressionChecker::_requireCall(const ast::FunctionCallExpression& node) {
+    // `require("literal")` is typed by loading the module; any other call to it gives `any`.
+    const auto* callee = dynamic_cast<const ast::VariableExpression*>(node.getCallee().get());
+    if (callee == nullptr || callee->getName() != "require") { return std::nullopt; }
 
-    const auto& symbol = this->m_environment->lookup("require");
-    if (!symbol || symbol.value()->getKind() != "builtin") {
-        return std::nullopt;
-    }
+    const auto symbol = m_environment->lookup("require");
+    if (!symbol || (*symbol)->getKind() != "builtin") { return std::nullopt; }
 
     if (node.getArguments().size() != 1) {
-        throw std::runtime_error{"Wrong number of arguments!"};
+        throw InvalidArgumentCountException(static_cast<std::int64_t>(node.getArguments().size()), 1, std::nullopt, node.getLocation());
     }
 
-    const auto& argument = node.getArguments()[0];
-    requireAssignable(REQUIRE_FUNCTION->getParameterTypes().front(), this->inferValue(argument), "argument 1", argument->getLocation());
+    const auto& argument = node.getArguments().front();
+    requireAssignable(REQUIRE_FUNCTION->getParameterTypes().front(), inferValue(argument), "argument 1", argument->getLocation());
 
-    if (const auto* str = dynamic_cast<const StringLiteral*>(argument.get())) {
-        return loadModule(str->getValue(), node.getLocation());
+    if (const auto* literal = dynamic_cast<const ast::StringLiteral*>(argument.get())) {
+        return loadModule(literal->getValue(), node.getLocation());
     }
-
     return ANY;
 }
 
-std::shared_ptr<const FalxType> ExpressionChecker::loadModule(const std::string &name, const SourceLocation &location) {
-    throw std::runtime_error{"Not implemented!"};
+TypePtr ExpressionChecker::loadModule(const std::string&, const ast::SourceLocation&) {
+    throw std::logic_error("ExpressionChecker::loadModule must be provided by TypeChecker");
 }
+
+} // namespace falx::types

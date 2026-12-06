@@ -1,0 +1,4 @@
+// Expects: E1021
+
+struct P { name: String; }
+let p = P();

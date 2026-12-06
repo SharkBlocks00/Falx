@@ -1,24 +1,34 @@
 #include <iostream>
-#include "lexer/Lexer.h"
-#include "parser/Parser.h"
-#include "types/TypeChecker.h"
+#include <string>
+#include <vector>
 
-int main() {
-    try {
-        Lexer lexer{"output(typeof(true)); let x: int = typeof(true); output(typeof(x));", "Test"};
+#include "cli/ArgumentHandler.h"
+#include "cli/Runner.h"
 
-        const std::vector tokens{lexer.lex()};
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
-        Parser parser{tokens};
-        const std::vector statements{parser.parse()};
+int main(int argc, char** argv) {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8); // Falx source and output are UTF-8
+#endif
 
-        TypeChecker typeChecker{};
-        typeChecker.check(statements);
+    using namespace falx::cli;
 
-        Interpreter interpreter;
-        interpreter.interpret(statements);
-    } catch (const std::exception& e) {
-        std::cerr << "Exception: [" << e.what() << "]\n";
-        throw;
+    const Arguments arguments = ArgumentHandler(std::vector<std::string>(argv + 1, argv + argc)).handleArguments();
+
+    if (!arguments.error.empty()) {
+        std::cerr << ArgumentHandler::usage() << "falx: error: " << arguments.error << '\n';
+        return 2;
     }
+
+    switch (arguments.command) {
+        case Command::Version: std::cout << "Falx v0.3.0\n"; return 0;
+        case Command::Help: std::cout << ArgumentHandler::usage(); return 0;
+        case Command::Run: return runFile(arguments.file);
+        case Command::Test: return runTests(arguments.testDirectory, arguments.updateSnapshots, arguments.filter);
+        case Command::Repl: return repl();
+    }
+    return 0;
 }

@@ -1,0 +1,3 @@
+// Expects: E7000
+
+let x: int = "hello";

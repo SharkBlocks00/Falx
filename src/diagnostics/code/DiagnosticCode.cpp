@@ -5,6 +5,8 @@
 
 #include "DiagnosticCode.hpp"
 
+namespace falx::diagnostics {
+
 std::string_view toString(const DiagnosticCode code) {
     switch (code) {
         case DiagnosticCode::UNDEFINED_VARIABLE: return "E1000";
@@ -101,3 +103,5 @@ std::string_view toString(const DiagnosticCode code) {
         default: return "UNKNOWN";
     }
 }
+
+} // namespace falx::diagnostics

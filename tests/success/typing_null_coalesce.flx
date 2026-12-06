@@ -1,0 +1,19 @@
+let a: String? = null;
+let b: String? = null;
+let c: String? = "third";
+
+// right associative: tries each in turn
+let result: String = a ?? b ?? c ?? "none";
+output(result);
+
+let count: int? = null;
+let total: int = (count ?? 0) + 5;
+output(total);
+
+func fallback = define(): String {
+    output("evaluated");
+    return "fallback";
+}
+let present: String? = "here";
+output(present ?? fallback());
+output(a ?? fallback());

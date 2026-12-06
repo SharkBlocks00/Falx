@@ -1,0 +1,3 @@
+// Expects: E7003
+
+let x: void = null;

@@ -1,0 +1,5 @@
+// Expects: E7000
+
+func f = define(cb: (int) -> int) { return cb(1); }
+func wrong = define(a: String): int { return 1; }
+f(wrong);

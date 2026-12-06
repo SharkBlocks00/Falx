@@ -7,6 +7,8 @@
 #include "../TypeExpression.h"
 #include <vector>
 
+namespace falx::ast {
+
 class UnionTypeExpression final : public TypeExpression {
 private:
     std::vector<TypeExpressionPtr> m_members;
@@ -18,3 +20,5 @@ public:
     [[nodiscard]] std::string toString() const override;
     [[nodiscard]] bool needsParenthesisAsPostfix() const override { return true; }
 };
+
+} // namespace falx::ast

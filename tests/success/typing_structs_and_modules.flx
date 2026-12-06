@@ -1,0 +1,23 @@
+const shapes = require("_fixtures/typed/shapes");
+
+let p: shapes.Point = shapes.Point(3, 4);
+output(p.describe());
+output(p.label ?? "unlabelled");
+p.label = "home";
+output(p.label);
+
+let o = shapes.origin();
+output(o.x + o.y);
+
+let maybe: shapes.Point? = null;
+output(maybe?.describe() ?? "no point");
+output(shapes.unit * 2);
+
+struct Tree {
+    left: Tree? = null;
+    right: Tree? = null;
+    size: int = 1;
+}
+let t = Tree(Tree(), Tree());
+output(t.left?.size ?? 0);
+output(t.left?.left?.size ?? 0);

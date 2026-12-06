@@ -7,6 +7,8 @@
 #include "../TypeExpression.h"
 #include <vector>
 
+namespace falx::ast {
+
 class TupleTypeExpression final : public TypeExpression {
 private:
     std::vector<TypeExpressionPtr> m_elements;
@@ -17,3 +19,5 @@ public:
     [[nodiscard]] const std::vector<TypeExpressionPtr>& getElements() const;
     [[nodiscard]] std::string toString() const override;
 };
+
+} // namespace falx::ast

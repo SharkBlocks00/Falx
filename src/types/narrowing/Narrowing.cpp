@@ -19,18 +19,20 @@
 #include "../relations/TypeRelations.hpp"
 #include "../falxtype/FalxType.h"
 
+namespace falx::types {
+
 
 
 std::pair<Facts, Facts> conditionFacts(
-    const std::shared_ptr<Expression>& condition,
+    const std::shared_ptr<ast::Expression>& condition,
     const TypeLookup& lookup
 ) {
-    if (const auto* expr = dynamic_cast<const BinaryExpression*>(condition.get())) {
+    if (const auto* expr = dynamic_cast<const ast::BinaryExpression*>(condition.get())) {
         return _nullComparison(expr, lookup);
     }
 
-    if (const auto* expr = dynamic_cast<const UnaryExpression*>(condition.get());
-        expr && expr->getOperator().getTokenKind() == TokenKind::BANG) {
+    if (const auto* expr = dynamic_cast<const ast::UnaryExpression*>(condition.get());
+        expr && expr->getOperator().getTokenKind() == tokens::TokenKind::BANG) {
 
         const auto [whenTrue, whenFalse] =
             conditionFacts(expr->getExpression(), lookup);
@@ -38,14 +40,14 @@ std::pair<Facts, Facts> conditionFacts(
         return {whenFalse, whenTrue};
         }
 
-    if (const auto* expr = dynamic_cast<const LogicalExpression*>(condition.get())) {
+    if (const auto* expr = dynamic_cast<const ast::LogicalExpression*>(condition.get())) {
         const auto [leftTrue, leftFalse] =
             conditionFacts(expr->getLeft(), lookup);
 
         const auto [rightTrue, rightFalse] =
             conditionFacts(expr->getRight(), lookup);
 
-        if (expr->getOperator().getTokenKind() == TokenKind::AND) {
+        if (expr->getOperator().getTokenKind() == tokens::TokenKind::AND) {
             return {
                 _both(leftTrue, rightTrue),
                 _either(leftFalse, rightFalse)
@@ -61,20 +63,20 @@ std::pair<Facts, Facts> conditionFacts(
     return {Facts{}, Facts{}};
 }
 
-std::pair<Facts, Facts> _nullComparison(const BinaryExpression* condition, const TypeLookup& lookup) {
+std::pair<Facts, Facts> _nullComparison(const ast::BinaryExpression* condition, const TypeLookup& lookup) {
     const auto _operator = condition->getOperator().getTokenKind();
 
-    if (_operator != TokenKind::EQUAL_EQUAL && _operator != TokenKind::BANG_EQUAL) {
+    if (_operator != tokens::TokenKind::EQUAL_EQUAL && _operator != tokens::TokenKind::BANG_EQUAL) {
         return {Facts{}, Facts{}};
     }
 
-    const auto* rightNull = dynamic_cast<const NullLiteral*>(condition->getRight().get());
-    const auto* leftNull = dynamic_cast<const NullLiteral*>(condition->getLeft().get());
+    const auto* rightNull = dynamic_cast<const ast::NullLiteral*>(condition->getRight().get());
+    const auto* leftNull = dynamic_cast<const ast::NullLiteral*>(condition->getLeft().get());
 
-    const auto* leftVariable = dynamic_cast<const VariableExpression*>(condition->getLeft().get());
-    const auto* rightVariable = dynamic_cast<const VariableExpression*>(condition->getRight().get());
+    const auto* leftVariable = dynamic_cast<const ast::VariableExpression*>(condition->getLeft().get());
+    const auto* rightVariable = dynamic_cast<const ast::VariableExpression*>(condition->getRight().get());
 
-    const VariableExpression* variable = nullptr;
+    const ast::VariableExpression* variable = nullptr;
 
     if (rightNull && leftVariable) {
         variable = leftVariable;
@@ -98,7 +100,7 @@ std::pair<Facts, Facts> _nullComparison(const BinaryExpression* condition, const
         {variable->getName(), nonNull(*current)}
     };
 
-    return _operator == TokenKind::EQUAL_EQUAL? std::make_pair(isNull, notNull) : std::make_pair(notNull, isNull);
+    return _operator == tokens::TokenKind::EQUAL_EQUAL? std::make_pair(isNull, notNull) : std::make_pair(notNull, isNull);
 }
 
 Facts _both(const Facts &first, const Facts &second) {
@@ -132,3 +134,5 @@ Facts _either(const Facts &first, const Facts &second) {
 
     return result;
 }
+
+} // namespace falx::types

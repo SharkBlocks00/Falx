@@ -1,67 +1,74 @@
-//
-// Created by SharkBlocks00 on 11/17/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "FalxRuntimeException.h"
 
-class CannotAddWithException : public FalxRuntimeException {
+
+namespace falx::diagnostics {
+
+class CannotAddWithValueException : public FalxRuntimeException {
 public:
-    explicit CannotAddWithException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot add '" + leftValue + "' to '" + rightValue + "'", location) {}
+    CannotAddWithValueException(const std::string& leftValue, const std::string& rightValue, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot add ") + std::string(rightValue) + std::string(" to ") + std::string(leftValue), location) {}
 };
 
 class CannotCompareToException : public FalxRuntimeException {
 public:
-    explicit CannotCompareToException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot compare '" + leftValue + "' with '" + rightValue + "'", location) {}
+    CannotCompareToException(const std::string& leftValue, const std::string& rightValue, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot compare '") + std::string(leftValue) + std::string("' with '") + std::string(rightValue) + std::string("'"), location) {}
 };
 
 class CannotConvertToTypeException : public FalxRuntimeException {
 public:
-    explicit CannotConvertToTypeException(const std::string& name, const std::string& expectedType, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot convert '" + name + "' to " + expectedType, location) {}
+    CannotConvertToTypeException(const std::string& name, const std::string& expectedType, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot convert '") + std::string(name) + std::string("' to ") + std::string(expectedType), location) {}
 };
 
 class CannotDivideByValueException : public FalxRuntimeException {
 public:
-    explicit CannotDivideByValueException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot divide '" + leftValue + "' by '" + rightValue + "'", location) {}
+    CannotDivideByValueException(const std::string& attemptedValue, const std::string& firstObjectName, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot divide ") + std::string(firstObjectName) + std::string(" by ") + std::string(attemptedValue) + std::string("."), location) {}
 };
 
 class CannotEvaluateValueException : public FalxRuntimeException {
 public:
-    explicit CannotEvaluateValueException(const std::string& name, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot evaluate '" + name + "' and '" + rightValue +"'", location) {}
+    CannotEvaluateValueException(const std::string& leftValue, const std::string& rightValue, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot evaluate '") + std::string(leftValue) + std::string("' and '") + std::string(rightValue) + std::string("'."), location) {}
 };
 
 class CannotInvertValueException : public FalxRuntimeException {
 public:
-    explicit CannotInvertValueException(const std::string& value, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot invert '" + value + "'", location) {}
+    explicit CannotInvertValueException(const std::string& value, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot invert '") + std::string(value) + std::string("'"), location) {}
 };
 
 class CannotMinusFromValueException : public FalxRuntimeException {
 public:
-    explicit CannotMinusFromValueException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot minus '" + rightValue + "' from '" + leftValue + "'") {}
+    CannotMinusFromValueException(const std::string& leftValue, const std::string& rightValue, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot minus ") + std::string(rightValue) + std::string(" from ") + std::string(leftValue), location) {}
 };
 
 class CannotModWithValueException : public FalxRuntimeException {
 public:
-    explicit CannotModWithValueException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot mod '" + leftValue + "' by '" +rightValue + "'") {}
+    CannotModWithValueException(const std::string& leftValue, const std::string& rightValue, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot mod ") + std::string(leftValue) + std::string(" by ") + std::string(rightValue), location) {}
 };
 
 class CannotMultiplyByValueException : public FalxRuntimeException {
 public:
-    explicit CannotMultiplyByValueException(const std::string& leftValue, const std::string& rightValue, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot multiply '" + leftValue + "' by '" + rightValue + "'") {}
+    CannotMultiplyByValueException(const std::string& attemptedValue, const std::string& firstObjectName, std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException(std::string("Cannot multiply ") + std::string(firstObjectName) + std::string(" by ") + std::string(attemptedValue) + std::string("."), location) {}
 };
 
 class DivisionByZeroException : public FalxRuntimeException {
 public:
-    explicit DivisionByZeroException(const std::string& value, const std::optional<SourceLocation>& location = std::nullopt)
-        : FalxRuntimeException("Cannot divide '" + value + "' by zero") {}
+    explicit DivisionByZeroException(std::optional<ast::SourceLocation> location = std::nullopt)
+        : FalxRuntimeException("cannot divide by zero", location) {}
 };
+
+} // namespace falx::diagnostics

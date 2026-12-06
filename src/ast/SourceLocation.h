@@ -7,6 +7,8 @@
 #pragma once
 #include <string>
 
+namespace falx::ast {
+
 
 class SourceLocation {
 private:
@@ -21,3 +23,5 @@ public:
     [[nodiscard]] std::size_t getLine() const;
     [[nodiscard]] std::size_t getColumn() const;
 };
+
+} // namespace falx::ast

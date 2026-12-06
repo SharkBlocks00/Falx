@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include <array>
+#include <functional>
+#include <map>
 #include "../narrowing/Narrowing.hpp"
 #include "../../ast/Expression.h"
 #include "../../ast/expressions/AssignmentExpression.h"
@@ -30,28 +33,28 @@
 #include "../environment/TypeEnvironment.h"
 #include "../falxtype/FalxType.h"
 
+namespace falx::types {
+
 const std::vector NUMERIC = {INTEGER_LITERAL, FLOAT_LITERAL};
-constexpr std::array COMPARISONS = {TokenKind::GREATER, TokenKind::GREATER_EQUAL, TokenKind::LESS, TokenKind::LESS_EQUAL};
-constexpr std::array EQUALITIES = {TokenKind::EQUAL_EQUAL, TokenKind::BANG_EQUAL};
-const std::map<TokenKind, std::string> OPERATOR_SYMBOLS = {
-    {TokenKind::PLUS, "+"},
-    {TokenKind::MINUS, "-"},
-    {TokenKind::STAR, "*"},
-    {TokenKind::SLASH, "/"},
-    {TokenKind::PERCENT, "%"},
-    {TokenKind::GREATER, ">"},
-    {TokenKind::GREATER_EQUAL, ">="},
-    {TokenKind::LESS, "<"},
-    {TokenKind::LESS_EQUAL, "<="},
-    {TokenKind::AND, "&&"},
-    {TokenKind::OR, "||"},
+constexpr std::array COMPARISONS = {tokens::TokenKind::GREATER, tokens::TokenKind::GREATER_EQUAL, tokens::TokenKind::LESS, tokens::TokenKind::LESS_EQUAL};
+constexpr std::array EQUALITIES = {tokens::TokenKind::EQUAL_EQUAL, tokens::TokenKind::BANG_EQUAL};
+const std::map<tokens::TokenKind, std::string> OPERATOR_SYMBOLS = {
+    {tokens::TokenKind::PLUS, "+"},
+    {tokens::TokenKind::MINUS, "-"},
+    {tokens::TokenKind::STAR, "*"},
+    {tokens::TokenKind::SLASH, "/"},
+    {tokens::TokenKind::PERCENT, "%"},
+    {tokens::TokenKind::GREATER, ">"},
+    {tokens::TokenKind::GREATER_EQUAL, ">="},
+    {tokens::TokenKind::LESS, "<"},
+    {tokens::TokenKind::LESS_EQUAL, "<="},
+    {tokens::TokenKind::AND, "&&"},
+    {tokens::TokenKind::OR, "||"},
 };
 
-std::optional<std::shared_ptr<const FalxType>> binaryResult(const TokenKind& op, std::shared_ptr<const FalxType>& left, std::shared_ptr<const FalxType>& right);
+std::optional<std::shared_ptr<const FalxType>> binaryResult(const tokens::TokenKind& op, const std::shared_ptr<const FalxType>& left, const std::shared_ptr<const FalxType>& right);
 std::shared_ptr<const FalxType> widen(std::shared_ptr<const FalxType> type, const bool& mut = true);
 std::shared_ptr<const FalxType> flowType(std::shared_ptr<const FalxType> declared, std::shared_ptr<const FalxType> value);
-
-std::shared_ptr<const FalxType> loadModule(const std::string& name, const SourceLocation& location);
 
 class ExpressionChecker {
 protected:
@@ -60,7 +63,7 @@ protected:
 
 private:
 
-    static std::string source(const std::shared_ptr<Expression>& expression);
+    static std::string source(const std::shared_ptr<ast::Expression>& expression);
 
     template<typename T, typename Part>
     std::optional<std::shared_ptr<const FalxType>> hint(
@@ -80,23 +83,23 @@ private:
         return std::nullopt;
     }
 
-    static std::shared_ptr<const FalxType> _singleMember(const std::shared_ptr<const FalxType>& receiver, const std::string& name, std::variant<GetExpression, SetExpression> node);
-    static std::shared_ptr<const FalxType> _settableMember(const std::shared_ptr<const FalxType>& receiver, const SetExpression& node);
-    static std::shared_ptr<const FalxType> _combineForAssignment(const TokenKind& _operator, const std::shared_ptr<const FalxType>& current, const std::shared_ptr<const FalxType>& value, const SourceLocation& location);
+    static std::shared_ptr<const FalxType> _singleMember(const std::shared_ptr<const FalxType>& receiver, const std::string& name, const std::shared_ptr<ast::Expression>& object, const ast::SourceLocation& location);
+    static std::shared_ptr<const FalxType> _settableMember(const std::shared_ptr<const FalxType>& receiver, const ast::SetExpression& node);
+    static std::shared_ptr<const FalxType> _combineForAssignment(const tokens::TokenKind& _operator, const std::shared_ptr<const FalxType>& current, const std::shared_ptr<const FalxType>& value, const ast::SourceLocation& location);
 
-    static std::shared_ptr<const FalxType> _indexInto(const std::shared_ptr<const FalxType>& receiver, const std::shared_ptr<const FalxType>& index, const IndexExpression& node);
+    static std::shared_ptr<const FalxType> _indexInto(const std::shared_ptr<const FalxType>& receiver, const std::shared_ptr<const FalxType>& index, const ast::IndexExpression& node);
 
-    static FunctionType _commonSignature(const std::vector<FunctionType>& signatures, const FunctionCallExpression& node);
+    static FunctionType _commonSignature(const std::vector<FunctionType>& signatures, const ast::FunctionCallExpression& node);
 
-    [[nodiscard]] std::shared_ptr<const FalxType> _checkCall(const FunctionType& signature, const FunctionCallExpression& node);
-    [[nodiscard]] std::optional<std::shared_ptr<const FalxType>> _requireCall(const FunctionCallExpression& node);
+    [[nodiscard]] std::shared_ptr<const FalxType> _checkCall(const FunctionType& signature, const ast::FunctionCallExpression& node);
+    [[nodiscard]] std::optional<std::shared_ptr<const FalxType>> _requireCall(const ast::FunctionCallExpression& node);
 
-    virtual std::shared_ptr<const FalxType> loadModule(const std::string& name, const SourceLocation& location);
+    virtual std::shared_ptr<const FalxType> loadModule(const std::string& name, const ast::SourceLocation& location);
 public:
     virtual ~ExpressionChecker() = default;
 
-    [[nodiscard]] std::shared_ptr<const FalxType> infer(const std::shared_ptr<Expression>& expression, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> inferValue(const std::shared_ptr<Expression>& expression, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> infer(const std::shared_ptr<ast::Expression>& expression, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> inferValue(const std::shared_ptr<ast::Expression>& expression, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
     template<typename Callback>
     auto scope(Callback&& callback, const std::optional<Facts>& facts = std::nullopt, bool functionBoundary = false)
@@ -147,53 +150,56 @@ public:
         }
     }
 
-    std::pair<Facts, Facts> factsFor(const std::shared_ptr<Expression>& condition);
+    std::pair<Facts, Facts> factsFor(const std::shared_ptr<ast::Expression>& condition);
 
-    static std::string describe(const std::shared_ptr<Expression>& expression);
+    static std::string describe(const std::shared_ptr<ast::Expression>& expression);
 
-    [[nodiscard]] std::shared_ptr<const FalxType> nonNullReceiver(const std::shared_ptr<const FalxType>& type, const Expression& node, const std::shared_ptr<Expression>& receiver, const std::string& action, const bool& optional);
+    [[nodiscard]] std::shared_ptr<const FalxType> nonNullReceiver(const std::shared_ptr<const FalxType>& type, const ast::Expression& node, const std::shared_ptr<ast::Expression>& receiver, const std::string& action, const bool& optional);
 
     // Literals
-    static std::shared_ptr<const FalxType> expression_NumberLiteral(const NumberLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    static std::shared_ptr<const FalxType> expression_NumberLiteral(const ast::NumberLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
-    static std::shared_ptr<const FalxType> expression_StringLiteral(const StringLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    static std::shared_ptr<const FalxType> expression_StringLiteral(const ast::StringLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
-    static std::shared_ptr<const FalxType> expression_BooleanLiteral(const BooleanLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    static std::shared_ptr<const FalxType> expression_BooleanLiteral(const ast::BooleanLiteral& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
-    static std::shared_ptr<const FalxType> expression_NullLiteral(const NullLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_ArrayLiteral(const ArrayLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_MapLiteral(const MapLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_TupleLiteral(const TupleLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
+    static std::shared_ptr<const FalxType> expression_NullLiteral(const ast::NullLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_ArrayLiteral(const ast::ArrayLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_MapLiteral(const ast::MapLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_TupleLiteral(const ast::TupleLiteral& node, const std::optional<std::shared_ptr<const FalxType>> &expected = std::nullopt);
 
     // Variables
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_VariableExpression(const VariableExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt) const;
-    std::shared_ptr<const FalxType> expression_AssignmentExpression(const AssignmentExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> expression_DestructureAssignmentExpression(const DestructureAssignment& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_VariableExpression(const ast::VariableExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt) const;
+    std::shared_ptr<const FalxType> expression_AssignmentExpression(const ast::AssignmentExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_DestructureAssignmentExpression(const ast::DestructureAssignment& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
-    static std::vector<std::shared_ptr<const FalxType>> unpackTuple(const std::shared_ptr<const FalxType>& value, const int& count, const SourceLocation& location);
+    static std::vector<std::shared_ptr<const FalxType>> unpackTuple(const std::shared_ptr<const FalxType>& value, const int& count, const ast::SourceLocation& location);
 
     // Operators
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_BinaryExpression(const BinaryExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_UnaryExpression(const UnaryExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> expression_LogicalExpression(const LogicalExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    [[nodiscard]] std::shared_ptr<const FalxType> expression_NullCoalesceExpression(const NullCoalesceExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_BinaryExpression(const ast::BinaryExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_UnaryExpression(const ast::UnaryExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_LogicalExpression(const ast::LogicalExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    [[nodiscard]] std::shared_ptr<const FalxType> expression_NullCoalesceExpression(const ast::NullCoalesceExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
 
     // Members
-    std::shared_ptr<const FalxType> expression_OptionalChainExpression(const OptionalChainExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> expression_GetExpression(const GetExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> memberType(const std::shared_ptr<const FalxType>& receiver, const std::string& name, const std::variant<GetExpression, SetExpression>& node);
-    std::shared_ptr<const FalxType> expression_SetExpression(const SetExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> expression_IndexExpression(const IndexExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
-    std::shared_ptr<const FalxType> expression_IndexSetExpression(const IndexSetExpression& node, const std::optional<std::shared_ptr<const FalxType>>& expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_OptionalChainExpression(const ast::OptionalChainExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_GetExpression(const ast::GetExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> memberType(const std::shared_ptr<const FalxType>& receiver, const std::string& name, const std::shared_ptr<ast::Expression>& object, const ast::SourceLocation& location);
+    std::shared_ptr<const FalxType> expression_SetExpression(const ast::SetExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_IndexExpression(const ast::IndexExpression& node, std::optional<std::shared_ptr<const FalxType>> expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_IndexSetExpression(const ast::IndexSetExpression& node, const std::optional<std::shared_ptr<const FalxType>>& expected = std::nullopt);
 
     // Calls
-    std::shared_ptr<const FalxType> expression_FunctionCallExpression(const FunctionCallExpression& node, const std::optional<std::shared_ptr<const FalxType>>& expected = std::nullopt);
+    std::shared_ptr<const FalxType> expression_FunctionCallExpression(const ast::FunctionCallExpression& node, const std::optional<std::shared_ptr<const FalxType>>& expected = std::nullopt);
 
-    static void requireIndex(const std::shared_ptr<const FalxType>& index, const std::variant<IndexExpression, IndexSetExpression>& node);
-    static void requireTruthy(const std::shared_ptr<const FalxType>& type, const std::shared_ptr<Expression>& operand, const std::string& _operator, const SourceLocation& location);
+    static void requireIndex(const std::shared_ptr<const FalxType>& index, const ast::SourceLocation& location);
+    [[noreturn]] static void operatorError(tokens::TokenKind op, const std::shared_ptr<const FalxType>& left, const std::shared_ptr<const FalxType>& right, const ast::SourceLocation& location);
+    static void requireTruthy(const std::shared_ptr<const FalxType>& type, const std::shared_ptr<ast::Expression>& operand, const std::string& _operator, const ast::SourceLocation& location);
 
-    static void rejectMaybeNull(const std::shared_ptr<const FalxType>& type, const std::shared_ptr<Expression>& operand, const TokenKind& _operator, const SourceLocation& location);
+    static void rejectMaybeNull(const std::shared_ptr<const FalxType>& type, const std::shared_ptr<ast::Expression>& operand, const tokens::TokenKind& _operator, const ast::SourceLocation& location);
 
-    static void requireAssignable(const std::shared_ptr<const FalxType>& expected, const std::shared_ptr<const FalxType>& actual, const std::string& what, std::optional<SourceLocation> location = std::nullopt);
+    static void requireAssignable(const std::shared_ptr<const FalxType>& expected, const std::shared_ptr<const FalxType>& actual, const std::string& what, const std::optional<ast::SourceLocation>& location = std::nullopt);
 
 };
+
+} // namespace falx::types

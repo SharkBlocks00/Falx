@@ -1,0 +1,5 @@
+// Expects: E1012
+
+struct P { hp: int = 10; }
+let p = P();
+output(p.mana);

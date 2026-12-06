@@ -4,12 +4,16 @@
 //
 
 #pragma once
+#include <optional>
+#include <algorithm>
 #include <any>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 #include <sstream>
+
+namespace falx::types {
 
 
 
@@ -34,6 +38,17 @@ public:
 };
 
 
+/// Types are compared by value: the constants below are `const` in a header, so each translation unit has its own copy
+/// and comparing the shared_ptrs themselves would never match across files.
+[[nodiscard]] inline bool sameType(const std::shared_ptr<const FalxType>& a, const std::shared_ptr<const FalxType>& b) {
+    if (a == b) { return true; }
+    return a && b && *a == *b;
+}
+
+[[nodiscard]] inline bool containsType(const std::vector<std::shared_ptr<const FalxType>>& types, const std::shared_ptr<const FalxType>& wanted) {
+    return std::ranges::any_of(types, [&](const auto& candidate) { return sameType(candidate, wanted); });
+}
+
 class PrimitiveType final : public FalxType {
 private:
     std::string m_name;
@@ -55,7 +70,7 @@ private:
 public:
     explicit UnionType(const std::vector<std::shared_ptr<const FalxType>>& members);
 
-    [[nodiscard]] std::vector<std::shared_ptr<const FalxType>> getMembers() const;
+    [[nodiscard]] const std::vector<std::shared_ptr<const FalxType>>& getMembers() const;
     [[nodiscard]] std::string toString() const override;
 
     [[nodiscard]] bool equals(const FalxType& other) const override;
@@ -177,7 +192,8 @@ public:
 
 class StructType final : public FalxType {
 private:
-    mutable StructInfo m_info;
+    /// Shared on purpose: copies of a StructType (and recursive fields such as `next: Cell?`) must all see the same, still-growing info.
+    std::shared_ptr<StructInfo> m_info;
 public:
     explicit StructType(StructInfo  info);
 
@@ -237,3 +253,5 @@ std::vector<std::shared_ptr<const FalxType>> membersOf(const std::shared_ptr<con
 bool isNullable(const std::shared_ptr<const FalxType>& type);
 std::shared_ptr<const FalxType> nonNull(const std::shared_ptr<const FalxType>& type);
 std::shared_ptr<const FalxType> substitute(const std::shared_ptr<const FalxType>& type, const std::map<std::string, std::shared_ptr<const FalxType>>& bindings);
+
+} // namespace falx::types

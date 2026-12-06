@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing here yet!
+### Changed
+
+* Falx is now implemented in C++23 instead of Python, with the same syntax and features.
+* The standard library `.flx` modules are embedded into the executable at build time.
+* The build uses CMake (`falx_core` library plus the `falx` executable) and CI builds on Linux, Windows and macOS.
+
+### Differences from the Python version
+
+* Integers are 64-bit; arithmetic that overflows becomes a float instead of growing without bound.
+* Closures are reference counted, so a closure that captures itself can keep memory alive until exit.
+* Non-ASCII identifier characters are recognized in most cases.
 
 ## [0.3.0]
 

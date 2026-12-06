@@ -1,0 +1,3 @@
+// Expects: E7001
+
+func f = define(b: bool?) { while (b) { break; } }

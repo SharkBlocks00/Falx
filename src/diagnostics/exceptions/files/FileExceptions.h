@@ -1,25 +1,32 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "IOException.h"
 
-class NotADirectoryException : IOException {
+
+namespace falx::diagnostics {
+
+class NotADirectoryException : public IOErrorException {
 public:
-    explicit NotADirectoryException(const std::string& path, const std::optional<SourceLocation>& location = std::nullopt)
-        : IOException("'" + path + "' is not a directory", location) {}
+    explicit NotADirectoryException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("'") + std::string(path) + std::string("' is not a directory."), location) {}
 };
 
-class NotAFileException : IOException {
+class NotAFileException : public IOErrorException {
 public:
-    explicit NotAFileException(const std::string& path, const std::optional<SourceLocation>& location = std::nullopt)
-        : IOException("'" + path + "' is not a file", location) {}
+    explicit NotAFileException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("'") + std::string(path) + std::string("' is not a file."), location) {}
 };
 
-class PermissionDeniedException : IOException {
+class PermissionDeniedException : public IOErrorException {
 public:
-    explicit PermissionDeniedException(const std::string& path, const std::optional<SourceLocation>& location = std::nullopt)
-        : IOException("You do not have permission to work on '" + path + "'") {}
+    explicit PermissionDeniedException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("You do not have permission to work on '") + std::string(path) + std::string("'."), location) {}
 };
+
+} // namespace falx::diagnostics

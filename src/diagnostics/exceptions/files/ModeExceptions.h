@@ -1,19 +1,26 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "IOException.h"
 
-class FileClosedException : IOException {
+
+namespace falx::diagnostics {
+
+class FileClosedException : public IOErrorException {
 public:
-    explicit FileClosedException(const std::string& path, const std::optional<SourceLocation>& location = std::nullopt)
-        : IOException("File '" + path + "' has already been closed.", location) {}
+    explicit FileClosedException(const std::string& path, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("File '") + std::string(path) + std::string("' has already been closed."), location) {}
 };
 
-class InvalidFileModeException : IOException {
+class InvalidFileModeException : public IOErrorException {
 public:
-    explicit InvalidFileModeException(const std::string& mode, const std::optional<SourceLocation>& location = std::nullopt)
-        : IOException("Invalid file opening mode '" + mode + "'", location) {}
+    explicit InvalidFileModeException(const std::string& mode, std::optional<ast::SourceLocation> location = std::nullopt)
+        : IOErrorException(std::string("Invalid file opening mode '") + std::string(mode) + std::string("'."), location) {}
 };
+
+} // namespace falx::diagnostics

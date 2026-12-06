@@ -1,0 +1,39 @@
+func apply = define(f: (int, int) -> int, a: int, b: int): int {
+    return f(a, b);
+}
+func add = define(a: int, b: int): int { return a + b; }
+output(apply(add, 2, 3));
+
+func pair = define(): (int, String) {
+    return (1, "one");
+}
+let (n, s) = pair();
+output(n);
+output(s);
+
+func counts = define(words: String[]): Map<String, int> {
+    let result: Map<String, int> = {};
+    foreach (w : words) {
+        result[w] = (result[w] ?? 0) + 1;
+    }
+    return result;
+}
+let c = counts(["a", "b", "a"]);
+output(c["a"]);
+
+func maybeCallback = define(cb: ((int) -> int)?): int {
+    if (cb == null) { return 0; }
+    return cb(10);
+}
+output(maybeCallback(null));
+func twice = define(x: int): int { return x * 2; }
+output(maybeCallback(twice));
+
+func widen = define(x: float): float { return x / 2; }
+output(widen(5));
+
+func describe = define(x: int | String | null): String {
+    return "" + (x ?? "nothing");
+}
+output(describe(null));
+output(describe(7));

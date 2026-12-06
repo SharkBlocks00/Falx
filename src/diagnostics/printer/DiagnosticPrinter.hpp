@@ -10,9 +10,13 @@
 #include <string>
 #include <vector>
 
+namespace falx::diagnostics {
+
 class DiagnosticPrinter {
 private:
     [[nodiscard]] static std::vector<std::string> splitLines(const std::string& source) ;
 public:
     static void print(const Diagnostic& diagnostic, const std::string& source);
 };
+
+} // namespace falx::diagnostics

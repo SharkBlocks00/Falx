@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <utility>
 
+namespace falx::ast {
+
 ArrayTypeExpression::ArrayTypeExpression(const SourceLocation &location, TypeExpressionPtr element)
     : TypeExpression(location), m_element(std::move(element)) {
     if (!m_element) {
@@ -28,3 +30,5 @@ std::string ArrayTypeExpression::toString() const {
 
     return element + "[]";
 }
+
+} // namespace falx::ast

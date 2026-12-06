@@ -1,11 +1,19 @@
-//
-// Created by SharkBlocks00 on 11/18/2026.
-// Copyright (c) Sharx All rights reserved.
-//
-
 #pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "../FalxException.h"
 
-class IOException : public FalxException {
+
+namespace falx::diagnostics {
+
+class IOErrorException : public FalxException {
+public:
     using FalxException::FalxException;
 };
+
+} // namespace falx::diagnostics
