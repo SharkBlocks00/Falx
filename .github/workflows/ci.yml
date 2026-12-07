@@ -6,10 +6,18 @@ on:
   pull_request:
     branches: [master]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Build and test (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -37,8 +45,18 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
+      - name: Show the compiler
+        if: runner.os != 'Windows'
+        run: cmake --version && ${CXX:-c++} --version
+
       - name: Build
         run: cmake --build build --config Release --parallel
 
       - name: Run the Falx test suite
         run: ctest --test-dir build --build-config Release --output-on-failure
+
+      - name: Check the binary reports its version
+        shell: bash
+        run: |
+          exe=$(find build -type f \( -name 'falx' -o -name 'falx.exe' \) | head -n 1)
+          "$exe" --version

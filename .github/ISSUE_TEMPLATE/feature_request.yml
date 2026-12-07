@@ -6,7 +6,23 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting an improvement to Falx! Check [ROADMAP.md](https://github.com/SharkBlocks00/Falx/blob/master/ROADMAP.md) first - it may already be tracked, or flagged as a non-goal.
+        Thanks for suggesting an improvement to Falx! Check [ROADMAP.md](https://github.com/SharkBlocks00/Falx/blob/master/ROADMAP.md) first - it may already be tracked, or flagged as a non-goal.\n\n        Falx is heading to a stable v1, so language changes are judged on whether they keep the design principles: words over symbols, one way to do each thing, strict and never implicit, and a small core with a large library.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Language syntax or semantics
+        - Type checker
+        - Standard library module or method
+        - Error handling and diagnostics
+        - Modules and packages
+        - Command line and tooling
+        - Interpreter performance
+        - Other
+    validations:
+      required: true
 
   - type: textarea
     id: problem
@@ -32,6 +48,18 @@ body:
       description: Any other ways to solve this, and why you're proposing this approach instead.
     validations:
       required: false
+
+  - type: dropdown
+    id: breaking
+    attributes:
+      label: Could this break existing scripts?
+      description: After v1, anything that changes the meaning of working code has to wait for a major version.
+      options:
+        - "No, it only adds something new"
+        - "Yes, it changes existing behavior"
+        - "I'm not sure"
+    validations:
+      required: true
 
   - type: dropdown
     id: roadmap-check

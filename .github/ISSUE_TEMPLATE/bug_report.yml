@@ -20,7 +20,7 @@ body:
     id: repro
     attributes:
       label: Minimal .flx script to reproduce
-      description: Paste the smallest script that triggers the issue.
+      description: Paste the smallest script that triggers the issue. Please run `falx run` on it once more before submitting.
       render: text
       placeholder: |
         let x = 1;
@@ -40,7 +40,7 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      description: What actually happened. Include the full traceback/output if there is one.
+      description: What actually happened. Include the full output, including any error code such as `E1003`.
       render: shell
     validations:
       required: true
@@ -49,19 +49,31 @@ body:
     id: falx-version
     attributes:
       label: Falx version
-      description: Output of `python -m src.Main --version`
+      description: Output of `falx --version`, or the commit hash if you built from source.
       placeholder: "v0.3.0"
     validations:
       required: true
 
-  - type: input
-    id: python-version
+  - type: dropdown
+    id: install
     attributes:
-      label: Python version
-      description: Output of `python --version`
-      placeholder: "3.13.0"
+      label: How did you get Falx?
+      options:
+        - Built from source with CMake
+        - Downloaded a release binary
+        - CI build artifact
+        - Other (please specify in the description above)
     validations:
       required: true
+
+  - type: input
+    id: compiler
+    attributes:
+      label: Compiler and CMake version (source builds only)
+      description: For example the first line of `g++ --version` or `clang++ --version`, or the MSVC version, plus `cmake --version`.
+      placeholder: "g++ 13.2, CMake 3.28"
+    validations:
+      required: false
 
   - type: dropdown
     id: os
@@ -75,6 +87,15 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: error-code
+    attributes:
+      label: Error code (if any)
+      description: The stable `E####` code shown in the diagnostic.
+      placeholder: "E1003"
+    validations:
+      required: false
+
   - type: checkboxes
     id: checks
     attributes:
@@ -84,3 +105,5 @@ body:
           required: true
         - label: I included a minimal reproduction script above
           required: true
+        - label: I checked that this still happens on the latest release or `master`
+          required: false
