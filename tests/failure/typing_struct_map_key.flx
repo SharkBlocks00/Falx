@@ -1,0 +1,5 @@
+// Expects: E7000
+
+struct N { v = 10; }
+let m = {};
+m[N()] = 500;

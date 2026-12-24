@@ -59,7 +59,7 @@ EnvPtr makeMath() {
     defineConstant(env, "pi", 3.141592653589793);
     defineConstant(env, "e", 2.718281828459045);
     defineConstant(env, "tau", 6.283185307179586);
-    defineConstant(env, "phi", 1.6180339887);
+    defineConstant(env, "phi", 1.618033988749895);
     defineConstant(env, "sqrt2", std::sqrt(2.0));
     defineConstant(env, "sqrt3", std::sqrt(3.0));
     defineConstant(env, "ln2", std::log(2.0));
@@ -127,18 +127,26 @@ EnvPtr makeRandom() {
     defineFunction(env, "random_int", 2, true, [](Interpreter&, ValueList& args) -> ValuePtr {
         const double low = args[0]->asDouble();
         const double high = args[1]->asDouble();
+
         if (std::floor(low) != low || std::floor(high) != high) {
             throw ExpectedValueException("randomInt() bounds must be whole numbers.");
         }
-        if (low > high) { throw ExpectedValueException("empty range in randrange(" + args[0]->asString() + ", " + std::to_string(static_cast<std::int64_t>(high) + 1) + ")"); }
+
+        if (low > high) {
+            throw ExpectedValueException("empty range in randrange(" + args[0]->asString() + ", " + std::to_string(static_cast<std::int64_t>(high) + 1) + ")");
+        }
+
         return runtime::makeNumber(globalRandom().randomInt(static_cast<std::int64_t>(low), static_cast<std::int64_t>(high)));
     });
 
-    defineFunction(env, "seed", 1, true, [](Interpreter&, ValueList& args) -> ValuePtr {
+    defineFunction(env, "seed", 1, false, [](Interpreter&, ValueList& args) -> ValuePtr {
         const ValuePtr& value = args[0];
+
         if (std::dynamic_pointer_cast<runtime::FalxNull>(value)) {
             globalRandom().seedFromEntropy();
+
         } else if (const auto number = std::dynamic_pointer_cast<runtime::FalxNumber>(value)) {
+
             if (number->isInteger()) {
                 const std::int64_t integer = number->asInt();
                 globalRandom().seedInteger(integer < 0 ? 0 - static_cast<std::uint64_t>(integer) : static_cast<std::uint64_t>(integer));
@@ -150,15 +158,21 @@ EnvPtr makeRandom() {
         } else {
             throw ExpectedValueException("Cannot set seed with '" + value->getTypeName() + "'");
         }
+
         return runtime::makeNull();
     });
 
     defineFunction(env, "get_state", 0, true, [](Interpreter&, ValueList&) -> ValuePtr {
         const auto state = globalRandom().getState();
+
         ValueList words;
         words.reserve(PythonRandom::kStateSize + 1);
-        for (const auto word : state.words) { words.push_back(runtime::makeNumber(static_cast<std::int64_t>(word))); }
+
+        for (const auto word : state.words) {
+            words.push_back(runtime::makeNumber(static_cast<std::int64_t>(word)));
+        }
         words.push_back(runtime::makeNumber(static_cast<std::int64_t>(state.index)));
+
         return runtime::makeTuple({runtime::makeNumber(static_cast<std::int64_t>(3)), runtime::makeTuple(std::move(words)), runtime::makeNull()});
     });
 
@@ -234,23 +248,33 @@ EnvPtr makeTime() {
     defineFunction(env, "time", 0, true, [](Interpreter&, ValueList&) -> ValuePtr {
         return runtime::makeNumber(std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count());
     });
+
     defineFunction(env, "monotonic", 0, true, [](Interpreter&, ValueList&) -> ValuePtr {
         return runtime::makeNumber(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
     });
+
     defineFunction(env, "sleep", 1, true, [](Interpreter& interpreter, ValueList& args) -> ValuePtr {
         const auto number = std::dynamic_pointer_cast<runtime::FalxNumber>(args[0]);
-        if (!number) { throw UnexpectedTypeException("number", args[0]->getTypeName()); }
+        if (!number) {
+            throw UnexpectedTypeException("number", args[0]->getTypeName());
+        }
+
         const double seconds = number->asDouble();
-        if (seconds < 0) { throw ExpectedValueException("sleep length must be non-negative"); }
+        if (seconds < 0) {
+            throw ExpectedValueException("sleep length must be non-negative");
+        }
 
         const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+
         while (std::chrono::steady_clock::now() < end) {
             interpreter.checkCancelled();
             const auto left = std::chrono::duration_cast<std::chrono::steady_clock::duration>(end - std::chrono::steady_clock::now());
             std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(left, std::chrono::milliseconds(20)));
         }
+
         return runtime::makeNull();
     });
+
     defineFunction(env, "utc_now", 0, true, [](Interpreter&, ValueList&) { return now(true); });
     defineFunction(env, "local_now", 0, true, [](Interpreter&, ValueList&) { return now(false); });
     return env;
@@ -259,7 +283,10 @@ EnvPtr makeTime() {
 
 std::shared_ptr<runtime::FalxFile> asFile(const ValuePtr& value) {
     auto file = std::dynamic_pointer_cast<runtime::FalxFile>(value);
-    if (!file) { throw ExpectedValueException("Expected file, got '" + value->getTypeName() + "'"); }
+    if (!file) {
+        throw ExpectedValueException("Expected file, got '" + value->getTypeName() + "'");
+    }
+
     return file;
 }
 
@@ -281,6 +308,7 @@ ValuePtr openFile(Interpreter& interpreter, ValueList& args) {
     if (!path.is_absolute() && interpreter.currentFile()) {
         path = interpreter.currentFile()->parent_path() / path;
     }
+
     std::error_code ec;
     if (const fs::path resolved = fs::weakly_canonical(path, ec); !ec) { path = resolved; }
     const std::string shown = path.string();

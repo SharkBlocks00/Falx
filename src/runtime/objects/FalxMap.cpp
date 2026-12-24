@@ -1,5 +1,7 @@
 #include "FalxMap.h"
 
+#include <ranges>
+
 #include "../../diagnostics/exceptions/FalxException.h"
 #include "../../diagnostics/exceptions/runtime/IndexExceptions.h"
 #include "../methods/Methods.h"
@@ -11,13 +13,20 @@ namespace falx::runtime {
 
 using namespace diagnostics;
 
-FalxMap::FalxMap(std::vector<Entry> entries) {
+FalxMap::FalxMap(const std::vector<Entry>& entries) {
     for (const Entry& entry : entries) { put(entry.first, entry.second); }
 }
 
 void FalxMap::requireHashable(const ValuePtr& key) {
+    if (!key) {
+        throw std::runtime_error("Null map key");
+    }
+
     if (!key->isHashable()) {
-        throw CannotHashObjectException(key->asString(), key->getTypeName());
+        throw CannotHashObjectException(
+            key->asString(),
+            key->getTypeName()
+        );
     }
 }
 
@@ -72,8 +81,8 @@ void FalxMap::clear() {
 ValueList FalxMap::keysList() const {
     ValueList keys;
     keys.reserve(m_entries.size());
-    for (const Entry& entry : m_entries) {
-        keys.push_back(entry.first);
+    for (const auto &key: m_entries | std::views::keys) {
+        keys.push_back(key);
     }
 
     return keys;
@@ -120,9 +129,10 @@ bool FalxMap::equalsValue(const ValuePtr& other) const {
     const auto map = std::dynamic_pointer_cast<const FalxMap>(other);
     if (!map || map->m_entries.size() != m_entries.size()) { return false; }
 
-    for (const Entry& entry : m_entries) {
-        const ValuePtr counterpart = map->find(entry.first);
-        if (!counterpart || !entry.second->equalsValue(counterpart)) { return false; }
+    for (const auto&[fst, snd] : m_entries) {
+        if (const ValuePtr counterpart = map->find(fst); !counterpart || !snd->equalsValue(counterpart)) {
+            return false;
+        }
     }
 
     return true;
@@ -139,7 +149,7 @@ std::string FalxMap::repr() const {
     return text + "}";
 }
 
-ValuePtr makeMap(std::vector<FalxMap::Entry> entries) {
+ValuePtr makeMap(const std::vector<FalxMap::Entry>& entries) {
     return std::make_shared<FalxMap>(std::move(entries));
 }
 

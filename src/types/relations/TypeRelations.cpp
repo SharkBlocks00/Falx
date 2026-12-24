@@ -40,39 +40,44 @@ bool isAssignable(const std::shared_ptr<const FalxType>& target, const std::shar
         return true;
     }
 
-    if (const auto* a = dynamic_cast<const ArrayType*>(target.get());
-        const auto* b = dynamic_cast<const ArrayType*>(source.get())) {
-        return isAssignable(a->getElementType(), b->getElementType());
-    }
-
-    if (const auto* a = dynamic_cast<const MapType*>(target.get());
-        const auto* b = dynamic_cast<const MapType*>(source.get())) {
-            return isAssignable(a->getKeyType(), b->getKeyType())
-            && isAssignable(a->getValueType(), b->getValueType());
-    }
-
-    if (const auto* a = dynamic_cast<const TupleType*>(target.get());
-        const auto* b = dynamic_cast<const TupleType*>(source.get())) {
-        if (a->getElementTypes().size() != b->getElementTypes().size()) {
-            return false;
+    if (const auto* a = dynamic_cast<const ArrayType*>(target.get()); a != nullptr) {
+        if (const auto* b = dynamic_cast<const ArrayType*>(source.get()); b != nullptr) {
+            return *a->getElementType() == *b->getElementType();
         }
+    }
 
-        for (std::size_t i = 0; i < a->getElementTypes().size(); ++i) {
-            if (!isAssignable(a->getElementTypes()[i], b->getElementTypes()[i])) {
+    if (const auto* a = dynamic_cast<const MapType*>(target.get()); a != nullptr) {
+        if (const auto* b = dynamic_cast<const MapType*>(source.get()); b != nullptr) {
+            return *a->getKeyType() == *b->getKeyType()
+                && *a->getValueType() == *b->getValueType();
+        }
+    }
+
+    if (const auto* a = dynamic_cast<const TupleType*>(target.get()); a != nullptr) {
+        if (const auto* b = dynamic_cast<const TupleType*>(source.get()); b != nullptr) {
+            if (a->getElementTypes().size() != b->getElementTypes().size()) {
                 return false;
             }
+
+            for (std::size_t i = 0; i < a->getElementTypes().size(); ++i) {
+                if (!isAssignable(a->getElementTypes()[i], b->getElementTypes()[i])) {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
     }
 
-    if (const auto* a = dynamic_cast<const FunctionType*>(target.get());
-        const auto* b = dynamic_cast<const FunctionType*>(source.get())) {
-        return functionFits(*a, *b);
+    if (const auto* a = dynamic_cast<const FunctionType*>(target.get()); a != nullptr) {
+        if (const auto* b = dynamic_cast<const FunctionType*>(source.get()); b != nullptr) {
+            return functionFits(*a, *b);
+        }
     }
 
-    if (const auto* a = dynamic_cast<const StructType*>(target.get());
-        const auto* b = dynamic_cast<const StructType*>(source.get())) {
-        return a->getInfo() == b->getInfo();
+    if (const auto* a = dynamic_cast<const StructType*>(target.get()); a != nullptr) {
+        if (const auto* b = dynamic_cast<const StructType*>(source.get()); b != nullptr) {
+            return a->getInfo() == b->getInfo();
+        }
     }
 
     return false;

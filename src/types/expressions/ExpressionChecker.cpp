@@ -304,7 +304,10 @@ TypePtr ExpressionChecker::expression_MapLiteral(const ast::MapLiteral& node, co
     });
 
     if (node.getValues().empty()) {
-        return std::make_shared<MapType>(STRING_LITERAL, valueHint ? *valueHint : ANY);
+        const auto keyHint = hint<MapType>(expected, [](const MapType& t) {
+            return t.getKeyType();
+        });
+        return std::make_shared<MapType>(keyHint ? *keyHint : STRING_LITERAL, valueHint ? *valueHint : ANY);
     }
 
     std::vector<TypePtr> valueTypes;

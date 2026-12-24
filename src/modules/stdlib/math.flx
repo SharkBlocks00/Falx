@@ -24,6 +24,7 @@ export const floor = m.floor;
 export const ceil = m.ceil;
 export const trunc = m.trunc;
 export const sqrt = m.sqrt;
+export const round = m.round;
 
 // CUSTOM
 
@@ -83,14 +84,28 @@ export func frac = define(v) {
 // ADVANCED
 
 export func lerp = define(a, b, t) {
+    a *= 1.0;
+    b *= 1.0;
+    t *= 1.0;
+
     return a + (b - a) * t;
 }
 
 export func inverseLerp = define(a, b, v) {
+    a *= 1.0;
+    b *= 1.0;
+    v *= 1.0;
+
     return (v - a) / (b - a);
 }
 
 export func remap = define(v, fromMin, fromMax, toMin, toMax) {
+    v *= 1.0;
+    fromMin *= 1.0;
+    fromMax *= 1.0;
+    toMin *= 1.0;
+    toMax *= 1.0;
+
    let t = inverseLerp(fromMin, fromMax, v);
 
     return lerp(toMin, toMax, t);

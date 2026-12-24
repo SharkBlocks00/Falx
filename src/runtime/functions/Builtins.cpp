@@ -60,9 +60,9 @@ void registerBuiltins(Interpreter& interpreter) {
     // Must be constants
     const EnvPtr& globals = interpreter.globals();
     globals->define("output", makeNative("output", 1, false, output), false);
-    globals->define("request", makeNative("request", 1, true, request), false);
+    globals->define("request", makeNative("request", 1, false, request), false);
     globals->define("typeof", makeNative("typeof", 1, true, typeOf), false);
-    globals->define("assert", makeNative("assert", 1, false, assertTrue), false);
+    globals->define("assert", makeNative("assert", 2, false, assertTrue), false);
     globals->define("require", makeRequireFunction(interpreter.moduleLoader(), std::nullopt), false);
 }
 

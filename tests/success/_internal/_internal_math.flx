@@ -3,7 +3,7 @@ let math = require("_internal::math");
 assert(math.pi == 3.141592653589793, "math.pi is incorrect");
 assert(math.e == 2.718281828459045, "math.e is incorrect");
 assert(math.tau == 6.283185307179586, "math.tau is incorrect");
-assert(math.phi == 1.6180339887, "math.phi is incorrect");
+assert(math.phi == 1.618033988749895, "math.phi is incorrect");
 
 assert(math.sqrt2 == 1.4142135623730951, "math.sqrt2 is incorrect");
 assert(math.sqrt3 == 1.7320508075688772, "math.sqrt3 is incorrect");

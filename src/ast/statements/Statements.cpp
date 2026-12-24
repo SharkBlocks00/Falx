@@ -57,8 +57,7 @@ void printBody(std::ostream& os, const std::vector<std::shared_ptr<Statement>>& 
 }
 
 bool isTruthy(const runtime::ValuePtr& value) {
-    const auto boolean = std::dynamic_pointer_cast<runtime::FalxBoolean>(value);
-    return boolean && boolean->asBool();
+    return value->asBool();
 }
 
 } // namespace

@@ -14,7 +14,7 @@ class FalxMap final : public FalxValue, public FalxIterable {
 public:
     using Entry = std::pair<ValuePtr, ValuePtr>;
 
-    explicit FalxMap(std::vector<Entry> entries = {});
+    explicit FalxMap(const std::vector<Entry>& entries = {});
 
     [[nodiscard]] ValuePtr get(const std::string& name) override;
     void set(const std::string& name, const ValuePtr& value) override;
@@ -51,6 +51,6 @@ private:
     std::unordered_map<ValuePtr, std::size_t, ValueHash, ValueEqual> m_index;
 };
 
-[[nodiscard]] ValuePtr makeMap(std::vector<FalxMap::Entry> entries = {});
+[[nodiscard]] ValuePtr makeMap(const std::vector<FalxMap::Entry>& entries = {});
 
 } // namespace falx::runtime

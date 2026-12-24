@@ -28,7 +28,7 @@ public:
 
 class UnterminatedStringException : public FalxLexerException {
 public:
-    explicit UnterminatedStringException(std::optional<ast::SourceLocation> location = std::nullopt)
+    explicit UnterminatedStringException(const std::optional<ast::SourceLocation> &location = std::nullopt)
         : FalxLexerException("Unterminated string.", location) {}
 };
 

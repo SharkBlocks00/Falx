@@ -256,7 +256,7 @@ const std::vector<Entry>& entries() {
         {std::type_index(typeid(TypeCheckError)), DiagnosticDefinition{
             DiagnosticCode::TYPE_CHECK_ERROR, DiagnosticSeverity::ERROR, "TypeCheckError", "type check error",
             {"Check the types of the values involved in this expression."},
-            {"Falx checks types before running a program; see TYPING.md for the rules."}}},
+            {"Falx checks types before running a program; see the documentation for the rules."}}},
         {std::type_index(typeid(TypeMismatchException)), DiagnosticDefinition{
             DiagnosticCode::TYPE_MISMATCH, DiagnosticSeverity::ERROR, "TypeMismatchException", "type mismatch",
             {"Change the value, or change the declared type so that it accepts the value.", "Use '?\?' to give a nullable value a default, or '?' to make the declared type nullable."},

@@ -30,7 +30,7 @@ public:
     [[nodiscard]] std::size_t hash() const override;
 
     [[nodiscard]] std::string getTypeName() const override {
-        return "number";
+        return isInteger()? "int" : "float";
     }
     [[nodiscard]] std::string asString() const override;
     [[nodiscard]] Number asNumber() const override {
@@ -52,7 +52,7 @@ private:
 [[nodiscard]] ValuePtr makeNumber(std::int64_t value);
 [[nodiscard]] ValuePtr makeNumber(double value);
 [[nodiscard]] ValuePtr makeNumber(const Number& value);
-/// Convenience for call sites passing `int`/`std::size_t`, which would otherwise be ambiguous.
+
 [[nodiscard]] ValuePtr makeNumber(int value);
 [[nodiscard]] ValuePtr makeNumber(std::size_t value);
 

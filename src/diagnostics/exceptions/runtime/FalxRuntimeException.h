@@ -19,7 +19,7 @@ public:
 class AssertionFailedException : public FalxRuntimeException {
 public:
     explicit AssertionFailedException(const std::optional<std::string>& message = std::nullopt, std::optional<ast::SourceLocation> location = std::nullopt)
-        : FalxRuntimeException("Assertion failed" + (message && !message->empty() ? " " + *message : std::string()), location) {}
+        : FalxRuntimeException("Assertion failed" + (message && !message->empty() ? ": " + *message : std::string()), location) {}
 };
 
 class ExpectedValueException : public FalxRuntimeException {
@@ -39,14 +39,11 @@ public:
         : FalxRuntimeException(std::string("Maximum recursion depth of ") + std::to_string(maxDepth) + std::string(" exceeded"), location) {}
 };
 
-/// The base type a Falx script throws with `throw Exception("...")`.
 class FalxThrowable : public FalxRuntimeException {
 public:
     using FalxRuntimeException::FalxRuntimeException;
 };
 
-/// Raised by a Falx `throw`. One C++ class stands for every exception type a script can construct
-/// (they are all created from the `std::exceptions` module), so it carries the Falx-visible type name.
 class ThrownException final : public FalxRuntimeException {
 public:
     ThrownException(std::string typeName, const std::string& message, std::optional<ast::SourceLocation> location = std::nullopt)

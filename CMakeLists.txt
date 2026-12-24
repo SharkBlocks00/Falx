@@ -39,7 +39,8 @@ elseif(WIN32)
     target_link_options(falx PRIVATE -Wl,--stack,33554432)
 endif()
 
-# `ctest` runs the language test suite from the project root.
+# Keep the language suite in one process: its own summary provides the precise
+# per-script counts, while CTest supplies the aggregate pass/fail result.
 enable_testing()
 add_test(NAME falx-language-tests
          COMMAND falx test --dir "${PROJECT_SOURCE_DIR}/tests"

@@ -15,7 +15,6 @@ namespace {
 
 constexpr std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
 constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
-
 bool bothIntegers(const Number& a, const Number& b) {
     return std::holds_alternative<std::int64_t>(a) && std::holds_alternative<std::int64_t>(b);
 }

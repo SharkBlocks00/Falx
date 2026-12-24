@@ -1,0 +1,5 @@
+// Expects: E1033
+
+struct N { v = 10; }
+let m: Map<any, int> = {};
+m[N()] = 500;

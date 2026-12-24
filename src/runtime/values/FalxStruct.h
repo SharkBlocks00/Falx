@@ -26,6 +26,10 @@ public:
         return m_definition;
     }
 
+    [[nodiscard]] bool isHashable() const override {
+        return false;
+    }
+
 private:
     std::shared_ptr<const StructDefinition> m_definition;
     EnvPtr m_environment;
@@ -54,6 +58,10 @@ public:
 
     [[nodiscard]] const std::shared_ptr<const StructDefinition>& definition() const {
         return m_definition;
+    }
+
+    [[nodiscard]] bool isHashable() const override {
+        return false;
     }
 
 private:
