@@ -629,7 +629,13 @@ std::shared_ptr<ast::Expression> Parser::_assignment() {
         const auto _operator = tokens::Token(baseOp, lexeme, std::monostate(), operatorToken.getLocation());
         std::shared_ptr<ast::Expression> one = std::make_shared<ast::NumberLiteral>(tokens::Token(tokens::TokenKind::NUMBER, "1", 1, operatorToken.getLocation()));
 
-        return this->_buildCompoundAssignment(expression, operatorToken.getLocation(), _operator, one);
+        auto updated = this->_buildCompoundAssignment(expression, operatorToken.getLocation(), _operator, one);
+        const bool increment = baseOp == tokens::TokenKind::PLUS;
+        const auto inverse = tokens::Token(increment ? tokens::TokenKind::MINUS : tokens::TokenKind::PLUS,
+            increment ? "-" : "+", std::monostate(), operatorToken.getLocation()
+        );
+
+        return std::make_shared<ast::BinaryExpression>(operatorToken.getLocation(), updated, inverse, one);
     }
 
     return expression;

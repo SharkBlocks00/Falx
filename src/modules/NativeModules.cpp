@@ -59,13 +59,13 @@ EnvPtr makeMath() {
     defineConstant(env, "pi", 3.141592653589793);
     defineConstant(env, "e", 2.718281828459045);
     defineConstant(env, "tau", 6.283185307179586);
-    defineConstant(env, "phi", 1.618033988749895);
+    defineConstant(env, "phi", std::numbers::phi);
     defineConstant(env, "sqrt2", std::sqrt(2.0));
     defineConstant(env, "sqrt3", std::sqrt(3.0));
     defineConstant(env, "ln2", std::log(2.0));
     defineConstant(env, "ln10", std::log(10.0));
-    defineConstant(env, "log2e", 1.44269504089);
-    defineConstant(env, "log10e", 0.4342944819);
+    defineConstant(env, "log2e", std::numbers::log2e);
+    defineConstant(env, "log10e", std::numbers::log10e);
     defineConstant(env, "epsilon", std::ldexp(1.0, -52));
 
     const auto rounding = [](double (*op)(double)) {

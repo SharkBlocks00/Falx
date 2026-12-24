@@ -19,7 +19,8 @@ list(REMOVE_ITEM FALX_SOURCES "${PROJECT_SOURCE_DIR}/src/main.cpp")
 
 falx_embed_stdlib(FALX_STDLIB_SOURCE)
 
-add_library(falx_core STATIC ${FALX_SOURCES} ${FALX_STDLIB_SOURCE})
+add_library(falx_core STATIC ${FALX_SOURCES} ${FALX_STDLIB_SOURCE}
+        src/runtime/objects/CycleGuard.h)
 target_include_directories(falx_core PUBLIC "${PROJECT_SOURCE_DIR}/src")
 target_compile_definitions(falx_core PRIVATE FALX_TESTS_DIR="${PROJECT_SOURCE_DIR}/tests")
 
@@ -29,7 +30,8 @@ else()
     target_compile_options(falx_core PUBLIC -Wall -Wextra)
 endif()
 
-add_executable(falx src/main.cpp)
+add_executable(falx src/main.cpp
+        src/runtime/objects/CycleGuard.h)
 target_link_libraries(falx PRIVATE falx_core)
 
 # Give the main thread a generous stack for the waking tree interpreter (Linux already has 8 MB).

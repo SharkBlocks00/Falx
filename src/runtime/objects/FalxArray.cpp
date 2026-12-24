@@ -1,5 +1,6 @@
 #include "FalxArray.h"
 
+#include "CycleGuard.h"
 #include "../../diagnostics/exceptions/runtime/IndexExceptions.h"
 #include "../../diagnostics/exceptions/runtime/OperationExceptions.h"
 #include "../methods/Methods.h"
@@ -53,6 +54,11 @@ void FalxArray::indexAssign(const ValuePtr& key, const ValuePtr& value) {
 bool FalxArray::equalsValue(const ValuePtr& other) const {
     const auto array = std::dynamic_pointer_cast<const FalxArray>(other);
 
+    const CycleGuard guard(this, array.get());
+    if (guard.seen()) {
+        return true;
+    }
+
     if (!array || array->m_values.size() != m_values.size()) {
         return false;
     }
@@ -66,6 +72,11 @@ bool FalxArray::equalsValue(const ValuePtr& other) const {
 }
 
 std::string FalxArray::repr() const {
+    const CycleGuard guard(this);
+    if (guard.seen()) {
+        return "[...]";
+    }
+
     std::string text = "[";
     for (std::size_t i = 0; i < m_values.size(); ++i) {
         if (i > 0) { text += ","; }

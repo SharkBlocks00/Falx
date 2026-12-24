@@ -21,6 +21,8 @@
 #include "../ast/statements/ThrowStatement.h"
 #include "../ast/statements/StructDeclaration.h"
 #include "../tokens/Token.h"
+#include "diagnostics/DiagnosticDefinition.h"
+#include "diagnostics/exceptions/runtime/FalxRuntimeException.h"
 
 namespace falx::parser {
 
